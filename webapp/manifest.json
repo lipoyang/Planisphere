@@ -1,0 +1,12 @@
+{
+  "name": "星図盤",
+  "short_name": "星図盤",
+  "description": "星図盤アプリ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#19263b",
+  "theme_color": "#19263b",
+  "lang": "ja"
+}
