@@ -853,7 +853,8 @@ function getSunEquatorial(date) {
 
   return {
     ra: ra / 15,
-    dec: dec
+    dec: dec,
+    longitude: lambda
   };
 }
 
@@ -933,7 +934,18 @@ function getMoonEquatorial(date) {
     y * Math.sin(epsilon) + z * Math.cos(epsilon)
   ) * 180 / Math.PI;
 
-  return { ra: ra / 15, dec };
+  return {
+    ra: ra / 15,
+    dec,
+    longitude: (longitude * 180 / Math.PI + 360) % 360
+  };
+}
+
+function getMoonAge(date) {
+  const moon = getMoonEquatorial(date);
+  const sun = getSunEquatorial(date);
+  const elongation = (moon.longitude - sun.longitude + 360) % 360;
+  return elongation / 360 * 29.530588853;
 }
 
 function getMoonAscendingNode(date) {
@@ -1033,7 +1045,11 @@ function drawMoon(date, lat, lon) {
   ctx.font = "bold 13px sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText("月", pos.x + 12, pos.y - 10);
+  ctx.fillText(
+    "月（月齢 " + getMoonAge(date).toFixed(1) + "日）",
+    pos.x + 12,
+    pos.y - 10
+  );
 
   ctx.restore();
 }
