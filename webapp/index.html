@@ -864,7 +864,7 @@ function getMoonEquatorial(date) {
   const sunPerihelion = (282.9404 + 4.70935e-5 * d) * Math.PI / 180;
   const sunLongitude = sunMeanAnomaly + sunPerihelion;
 
-  const node = (125.1228 - 0.0529538083 * d) * Math.PI / 180;
+  const node = getMoonAscendingNode(date);
   const inclination = 5.1454 * Math.PI / 180;
   const perihelion = (318.0634 + 0.1643573223 * d) * Math.PI / 180;
   const eccentricity = 0.0549;
@@ -936,8 +936,68 @@ function getMoonEquatorial(date) {
   return { ra: ra / 15, dec };
 }
 
+function getMoonAscendingNode(date) {
+  const d = julianDate(date) - 2451543.5;
+  return (125.1228 - 0.0529538083 * d) * Math.PI / 180;
+}
+
+// 白道を描画
+function drawLunarOrbit(date, lat, lon) {
+  const JD = julianDate(date);
+  const n = JD - 2451545.0;
+  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
+  const node = getMoonAscendingNode(date);
+  const inclination = 5.1454 * Math.PI / 180;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.strokeStyle = "rgba(220,232,255,0.65)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 4]);
+
+  let drawing = false;
+
+  for (let longitude = 0; longitude <= 360; longitude += 2) {
+    const lambda = longitude * Math.PI / 180;
+    const beta = Math.asin(
+      Math.sin(inclination) * Math.sin(lambda - node)
+    );
+    const x = Math.cos(lambda) * Math.cos(beta);
+    const y = Math.sin(lambda) * Math.cos(beta);
+    const z = Math.sin(beta);
+
+    let ra = Math.atan2(
+      y * Math.cos(epsilon) - z * Math.sin(epsilon),
+      x
+    ) * 180 / Math.PI;
+    if (ra < 0) ra += 360;
+
+    const dec = Math.asin(
+      y * Math.sin(epsilon) + z * Math.cos(epsilon)
+    ) * 180 / Math.PI;
+    const p = altAz(ra / 15, dec, date, lat, lon);
+
+    if (p.alt > 0) {
+      const pos = project(p.alt, p.az);
+      if (!drawing) {
+        ctx.moveTo(pos.x, pos.y);
+        drawing = true;
+      } else {
+        ctx.lineTo(pos.x, pos.y);
+      }
+    } else {
+      drawing = false;
+    }
+  }
+
+  ctx.stroke();
+  ctx.restore();
+}
+
 // 月を描画
 function drawMoon(date, lat, lon) {
+  drawLunarOrbit(date, lat, lon);
+
   const moon = getMoonEquatorial(date);
   const p = altAz(moon.ra, moon.dec, date, lat, lon);
 
