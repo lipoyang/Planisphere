@@ -597,6 +597,8 @@ function draw() {
     }
   });
 
+  drawPlanets(date, lat, lon);
+
   $("info").textContent =
     date.toLocaleString("ja-JP") +
     "　観測地点：" + lat + "°, " + lon + "°";
@@ -860,6 +862,139 @@ function getSunEquatorial(date) {
   };
 }
 
+const PLANET_ORBITS = [
+  {
+    name: "水星", color: "#d8d2c8",
+    node: 48.3313, nodeRate: 3.24587e-5,
+    inclination: 7.0047, inclinationRate: 5.00e-8,
+    perihelion: 29.1241, perihelionRate: 1.01444e-5,
+    semiMajorAxis: 0.387098, eccentricity: 0.205635,
+    eccentricityRate: 5.59e-10,
+    meanAnomaly: 168.6562, meanAnomalyRate: 4.0923344368
+  },
+  {
+    name: "金星", color: "#fff0b2",
+    node: 76.6799, nodeRate: 2.46590e-5,
+    inclination: 3.3946, inclinationRate: 2.75e-8,
+    perihelion: 54.8910, perihelionRate: 1.38374e-5,
+    semiMajorAxis: 0.723330, eccentricity: 0.006773,
+    eccentricityRate: -1.302e-9,
+    meanAnomaly: 48.0052, meanAnomalyRate: 1.6021302244
+  },
+  {
+    name: "火星", color: "#ff887e",
+    node: 49.5574, nodeRate: 2.11081e-5,
+    inclination: 1.8497, inclinationRate: -1.78e-8,
+    perihelion: 286.5016, perihelionRate: 2.92961e-5,
+    semiMajorAxis: 1.523688, eccentricity: 0.093405,
+    eccentricityRate: 2.516e-9,
+    meanAnomaly: 18.6021, meanAnomalyRate: 0.5240207766
+  },
+  {
+    name: "木星", color: "#f0c99d",
+    node: 100.4542, nodeRate: 2.76854e-5,
+    inclination: 1.3030, inclinationRate: -1.557e-7,
+    perihelion: 273.8777, perihelionRate: 1.64505e-5,
+    semiMajorAxis: 5.20256, eccentricity: 0.048498,
+    eccentricityRate: 4.469e-9,
+    meanAnomaly: 19.8950, meanAnomalyRate: 0.0830853001
+  },
+  {
+    name: "土星", color: "#e5d38c",
+    node: 113.6634, nodeRate: 2.38980e-5,
+    inclination: 2.4886, inclinationRate: -1.081e-7,
+    perihelion: 339.3939, perihelionRate: 2.97661e-5,
+    semiMajorAxis: 9.55475, eccentricity: 0.055546,
+    eccentricityRate: -9.499e-9,
+    meanAnomaly: 316.9670, meanAnomalyRate: 0.0334442282
+  }
+];
+
+const EARTH_ORBIT = {
+  node: 0, nodeRate: 0,
+  inclination: 0, inclinationRate: 0,
+  perihelion: 282.9404, perihelionRate: 4.70935e-5,
+  semiMajorAxis: 1, eccentricity: 0.016709,
+  eccentricityRate: -1.151e-9,
+  meanAnomaly: 356.0470, meanAnomalyRate: 0.9856002585
+};
+
+function getHeliocentricPosition(orbit, days) {
+  const toRadians = Math.PI / 180;
+  const node = (orbit.node + orbit.nodeRate * days) * toRadians;
+  const inclination =
+    (orbit.inclination + orbit.inclinationRate * days) * toRadians;
+  const perihelion =
+    (orbit.perihelion + orbit.perihelionRate * days) * toRadians;
+  const eccentricity =
+    orbit.eccentricity + orbit.eccentricityRate * days;
+  const meanAnomaly = (
+    (orbit.meanAnomaly + orbit.meanAnomalyRate * days) % 360 + 360
+  ) % 360 * toRadians;
+  const eccentricAnomaly = meanAnomaly +
+    eccentricity * Math.sin(meanAnomaly) *
+    (1 + eccentricity * Math.cos(meanAnomaly));
+  const x = orbit.semiMajorAxis *
+    (Math.cos(eccentricAnomaly) - eccentricity);
+  const y = orbit.semiMajorAxis *
+    Math.sqrt(1 - eccentricity * eccentricity) *
+    Math.sin(eccentricAnomaly);
+  const trueAnomaly = Math.atan2(y, x);
+  const radius = Math.hypot(x, y);
+  const orbitalLongitude = trueAnomaly + perihelion;
+
+  return {
+    x: radius * (
+      Math.cos(node) * Math.cos(orbitalLongitude) -
+      Math.sin(node) * Math.sin(orbitalLongitude) * Math.cos(inclination)
+    ),
+    y: radius * (
+      Math.sin(node) * Math.cos(orbitalLongitude) +
+      Math.cos(node) * Math.sin(orbitalLongitude) * Math.cos(inclination)
+    ),
+    z: radius * Math.sin(orbitalLongitude) * Math.sin(inclination)
+  };
+}
+
+function calculatePlanetPositions(date, lat, lon) {
+  const days = julianDate(date) - 2451543.5;
+  const sunVector = getHeliocentricPosition(EARTH_ORBIT, days);
+  const earth = {
+    x: -sunVector.x,
+    y: -sunVector.y,
+    z: -sunVector.z
+  };
+  const JD = julianDate(date);
+  const n = JD - 2451545.0;
+  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
+
+  return PLANET_ORBITS.map(planet => {
+    const heliocentric = getHeliocentricPosition(planet, days);
+    const x = heliocentric.x - earth.x;
+    const y = heliocentric.y - earth.y;
+    const z = heliocentric.z - earth.z;
+    const distance = Math.hypot(x, y, z);
+
+    let ra = Math.atan2(
+      y * Math.cos(epsilon) - z * Math.sin(epsilon),
+      x
+    ) * 180 / Math.PI;
+    if (ra < 0) ra += 360;
+
+    const dec = Math.asin(
+      (y * Math.sin(epsilon) + z * Math.cos(epsilon)) / distance
+    ) * 180 / Math.PI;
+    const horizontal = altAz(ra / 15, dec, date, lat, lon);
+
+    return {
+      name: planet.name,
+      color: planet.color,
+      alt: horizontal.alt,
+      pos: project(horizontal.alt, horizontal.az)
+    };
+  });
+}
+
 // 太陽が地平線上にある場合、星図の円内だけ空を明るくする
 function drawDaylight(date, lat, lon) {
   const sun = getSunEquatorial(date);
@@ -1075,6 +1210,33 @@ function drawMoon(date, lat, lon) {
   );
 
   ctx.restore();
+}
+
+function drawPlanets(date, lat, lon) {
+  calculatePlanetPositions(date, lat, lon).forEach(planet => {
+    if (planet.alt <= 0) return;
+
+    ctx.save();
+
+    ctx.fillStyle = planet.color;
+    ctx.beginPath();
+    ctx.arc(planet.pos.x, planet.pos.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(255,255,255,0.8)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(planet.pos.x, planet.pos.y, 6, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = planet.color;
+    ctx.fillText(planet.name, planet.pos.x + 9, planet.pos.y - 9);
+
+    ctx.restore();
+  });
 }
 
 // 黄道と太陽を描画
