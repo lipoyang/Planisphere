@@ -492,6 +492,8 @@ function draw() {
   ctx.fillStyle = "#07111f";
   ctx.fillRect(0,0,800,800);
 
+  drawDaylight(date, lat, lon);
+
   // 円形の地平線
   ctx.strokeStyle = "#7386a3";
   ctx.lineWidth = 2;
@@ -856,6 +858,27 @@ function getSunEquatorial(date) {
     dec: dec,
     longitude: lambda
   };
+}
+
+// 太陽が地平線上にある場合、星図の円内だけ空を明るくする
+function drawDaylight(date, lat, lon) {
+  const sun = getSunEquatorial(date);
+  const position = altAz(sun.ra, sun.dec, date, lat, lon);
+  if (position.alt <= 0) return;
+
+  const intensity = Math.min(position.alt / 60, 1); // 高度60度を明度の上限に
+  const red   = 75;  //Math.round(230 - 155 * intensity);
+  const green = 140; //Math.round(130 +  10 * intensity);
+  const blue  = 210; //Math.round( 80 + 130 * intensity);
+  const opacity = 0.2 + intensity * 0.35;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(C, C, R, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = `rgba(${red},${green},${blue},${opacity})`;
+  ctx.fillRect(C - R, C - R, R * 2, R * 2);
+  ctx.restore();
 }
 
 // 月の赤経・赤緯を計算
