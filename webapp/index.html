@@ -15,13 +15,6 @@ body {
   color: #e3eaf5;
   font-family: sans-serif;
 }
-header {
-  padding: 14px;
-  text-align: center;
-  background: #19263b;
-  font-size: 20px;
-  font-weight: bold;
-}
 main {
   max-width: 850px;
   margin: auto;
@@ -121,9 +114,12 @@ button:hover { background: #3b5275; }
 </main>
 
 <script>
-// 星のデータ
-// RA: 赤経（時）、Dec: 赤緯（度）、mag: 視等級
 
+//******************************
+// 恒星のデータ
+//******************************
+
+// 恒星の 名前, 赤経(時), 赤緯(度), 視等級
 const stars = [
   // おおぐま座
   ["ドゥーベ",11.062,61.751,1.8],
@@ -216,7 +212,8 @@ const stars = [
   ["エニフ",21.736,9.875,2.4],
 ];
 
-// 星座線（星の配列番号）
+// 星座名, 恒星番号（stars配列の添字）
+// ※ 一筆書きできない場合は複数行
 const constellations = [
   ["おおぐま座", [0,1,2,3,4,5,6]],
   ["こぐま座", [7,8,9]],
@@ -239,15 +236,92 @@ const constellations = [
   ["ペガサス座", [51,52,54,53,51,55]]
 ];
 
+// 恒星の見かけの位置
+let starPositions = [];
+
+//******************************
+// 惑星と地球のデータ
+//******************************
+
+// 惑星の軌道
+const PLANET_ORBITS = [
+  {
+    name: "水星", color: "#d8d2c8",
+    node: 48.3313, nodeRate: 3.24587e-5,
+    inclination: 7.0047, inclinationRate: 5.00e-8,
+    perihelion: 29.1241, perihelionRate: 1.01444e-5,
+    semiMajorAxis: 0.387098, eccentricity: 0.205635,
+    eccentricityRate: 5.59e-10,
+    meanAnomaly: 168.6562, meanAnomalyRate: 4.0923344368
+  },
+  {
+    name: "金星", color: "#fff0b2",
+    node: 76.6799, nodeRate: 2.46590e-5,
+    inclination: 3.3946, inclinationRate: 2.75e-8,
+    perihelion: 54.8910, perihelionRate: 1.38374e-5,
+    semiMajorAxis: 0.723330, eccentricity: 0.006773,
+    eccentricityRate: -1.302e-9,
+    meanAnomaly: 48.0052, meanAnomalyRate: 1.6021302244
+  },
+  {
+    name: "火星", color: "#ff887e",
+    node: 49.5574, nodeRate: 2.11081e-5,
+    inclination: 1.8497, inclinationRate: -1.78e-8,
+    perihelion: 286.5016, perihelionRate: 2.92961e-5,
+    semiMajorAxis: 1.523688, eccentricity: 0.093405,
+    eccentricityRate: 2.516e-9,
+    meanAnomaly: 18.6021, meanAnomalyRate: 0.5240207766
+  },
+  {
+    name: "木星", color: "#f0c99d",
+    node: 100.4542, nodeRate: 2.76854e-5,
+    inclination: 1.3030, inclinationRate: -1.557e-7,
+    perihelion: 273.8777, perihelionRate: 1.64505e-5,
+    semiMajorAxis: 5.20256, eccentricity: 0.048498,
+    eccentricityRate: 4.469e-9,
+    meanAnomaly: 19.8950, meanAnomalyRate: 0.0830853001
+  },
+  {
+    name: "土星", color: "#e5d38c",
+    node: 113.6634, nodeRate: 2.38980e-5,
+    inclination: 2.4886, inclinationRate: -1.081e-7,
+    perihelion: 339.3939, perihelionRate: 2.97661e-5,
+    semiMajorAxis: 9.55475, eccentricity: 0.055546,
+    eccentricityRate: -9.499e-9,
+    meanAnomaly: 316.9670, meanAnomalyRate: 0.0334442282
+  }
+];
+
+// 地球の軌道
+const EARTH_ORBIT = {
+  node: 0, nodeRate: 0,
+  inclination: 0, inclinationRate: 0,
+  perihelion: 282.9404, perihelionRate: 4.70935e-5,
+  semiMajorAxis: 1, eccentricity: 0.016709,
+  eccentricityRate: -1.151e-9,
+  meanAnomaly: 356.0470, meanAnomalyRate: 0.9856002585
+};
+
+//******************************
+// 画面の定数・変数
+//******************************
+
+// キャンバス
 const canvas = document.getElementById("sky");
 const ctx = canvas.getContext("2d");
 
-const C = 400;
-const R = 275;
+const C = 400; // キャンバスの中心座標 (C, C)
+const R = 275; // 天空を表示する円の半径
 
+// 要素をIDで取得する関数
 const $ = id => document.getElementById(id);
 
-let calendarDrag = null;
+// 回転ベゼル(日付・時刻)のドラッグ用変数
+let bezelDrag = null;
+
+//******************************
+// 回転ベゼルの操作
+//******************************
 
 // 角度差を -PI ～ PI の範囲に正規化
 function normalizeAngle(angle) {
@@ -287,7 +361,7 @@ function getPointerAngle(e) {
   return Math.atan2(y - C, x - C);
 }
 
-// ドラッグ開始
+// 回転ベゼルのドラッグ開始時
 canvas.addEventListener("pointerdown", e => {
   const rect = canvas.getBoundingClientRect();
 
@@ -317,7 +391,7 @@ canvas.addEventListener("pointerdown", e => {
 
   if (isNaN(date.getTime())) return;
 
-  calendarDrag = {
+  bezelDrag = {
     mode,
     pointerId: e.pointerId,
     lastAngle: getPointerAngle(e),
@@ -329,24 +403,24 @@ canvas.addEventListener("pointerdown", e => {
   e.preventDefault();
 });
 
-// ドラッグ中
+// 回転ベゼルのドラッグ中
 canvas.addEventListener("pointermove", e => {
-  if (!calendarDrag) return;
-  if (e.pointerId !== calendarDrag.pointerId) return;
+  if (!bezelDrag) return;
+  if (e.pointerId !== bezelDrag.pointerId) return;
 
   const angle = getPointerAngle(e);
 
   const delta = normalizeAngle(
-    angle - calendarDrag.lastAngle
+    angle - bezelDrag.lastAngle
   );
 
-  calendarDrag.lastAngle = angle;
-  calendarDrag.accumulated += delta;
+  bezelDrag.lastAngle = angle;
+  bezelDrag.accumulated += delta;
 
-  const original = calendarDrag.originalDate;
+  const original = bezelDrag.originalDate;
   let newDate = new Date(original);
 
-  if (calendarDrag.mode === "date") {
+  if (bezelDrag.mode === "date") {
     // 1年を一周として日付を変更
     const yearStart = new Date(original.getFullYear(), 0, 1);
     const nextYear = new Date(original.getFullYear() + 1, 0, 1);
@@ -356,16 +430,16 @@ canvas.addEventListener("pointermove", e => {
 
     // 日付目盛りの回転方向と日付の増減方向は逆
     const dayOffset = Math.round(
-      -calendarDrag.accumulated *
+      -bezelDrag.accumulated *
       daysInYear / (Math.PI * 2)
     );
 
     newDate.setDate(original.getDate() + dayOffset);
 
-  } else if (calendarDrag.mode === "time") {
+  } else if (bezelDrag.mode === "time") {
     // 24時間を一周として時刻を変更
     const minuteOffset = Math.round(
-      -calendarDrag.accumulated *
+      -bezelDrag.accumulated *
       24 * 60 / (Math.PI * 2)
     );
 
@@ -377,33 +451,36 @@ canvas.addEventListener("pointermove", e => {
   updateCalendarDate(newDate);
 });
 
-// ドラッグ終了
+// 回転ベゼルのドラッグ終了時
 function endCalendarDrag(e) {
-  if (!calendarDrag) return;
-  if (e.pointerId !== calendarDrag.pointerId) return;
+  if (!bezelDrag) return;
+  if (e.pointerId !== bezelDrag.pointerId) return;
 
-  calendarDrag = null;
+  bezelDrag = null;
 }
-
 canvas.addEventListener("pointerup", endCalendarDrag);
 canvas.addEventListener("pointercancel", endCalendarDrag);
+
+// 回転ベゼルのポインタキャプチャ解除時
 canvas.addEventListener("lostpointercapture", () => {
-  calendarDrag = null;
+  bezelDrag = null;
 });
 
-// 日時をローカル時刻で設定
-function setNow() {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  $("datetime").value = d.toISOString().slice(0,16);
-}
+//******************************
+// 天文計算の汎用関数
+//******************************
 
-// ユリウス日
+// 日時をユリウス日に換算
+// date: 日時
+// return: ユリウス日
 function julianDate(date) {
+  // UNIXエポックからユリウス日に換算
   return date.getTime() / 86400000 + 2440587.5;
 }
 
-// グリニッジ恒星時（度）
+// 日時をグリニッジ恒星時[度] に換算
+// date: 日時
+// return: グリニッジ恒星時[度]
 function gmst(date) {
   const JD = julianDate(date);
   const T = (JD - 2451545.0) / 36525;
@@ -417,6 +494,10 @@ function gmst(date) {
 }
 
 // 赤経・赤緯から高度・方位を計算
+// ra: 赤経, dec: 赤緯
+// date: 日時
+// lat: 緯度, lon: 経度
+// return: {alt: 高度, az: 方位}
 function altAz(ra, dec, date, lat, lon) {
   const lst = (gmst(date) + lon + 360) % 360;
   const H = ((lst - ra * 15 + 540) % 360 - 180)
@@ -445,7 +526,9 @@ function altAz(ra, dec, date, lat, lon) {
   };
 }
 
-// 天空を円形に投影
+// 天空の半球上の点を平面の円形上の点に投影
+// alt: 高度, az: 方位
+// return: {x: x座標, y:y座標}
 function project(alt, az) {
   const a = az * Math.PI / 180;
   const r = (90-alt)/90 * R;
@@ -456,24 +539,14 @@ function project(alt, az) {
   };
 }
 
-// 星の位置を計算
-function calculatePositions(date, lat, lon) {
-  return stars.map(s => {
-    const p = altAz(s[1],s[2],date,lat,lon);
-    return {
-      name:s[0],
-      mag:s[3],
-      alt:p.alt,
-      az:p.az,
-      pos:project(p.alt,p.az)
-    };
-  });
-}
-
+//******************************
 // 星図の描画
-let currentPositions = [];
+//******************************
 
+// 星図の描画 (トップの関数)
 function draw() {
+
+  // 日時, 緯度, 経度の取得
   const date = new Date($("datetime").value);
   const lat = Number($("lat").value);
   const lon = Number($("lon").value);
@@ -484,14 +557,12 @@ function draw() {
       Math.abs(lat)>90 ||
       Math.abs(lon)>180) return;
 
-  currentPositions = calculatePositions(date,lat,lon);
-
-  ctx.clearRect(0,0,800,800);
-
   // 背景
+  // ctx.clearRect(0,0,800,800);
   ctx.fillStyle = "#07111f";
   ctx.fillRect(0,0,800,800);
 
+  // 日中は天を明るく表示
   drawDaylight(date, lat, lon);
 
   // 円形の地平線
@@ -510,93 +581,16 @@ function draw() {
   // 赤経・赤緯の座標線
   drawEquatorialGrid(date, lat, lon);
 
-  // 黄道と太陽
-  drawSunAndEcliptic(date, lat, lon);
+  // 太陽と黄道
+  drawSun(date, lat, lon);
+  
+  // 月と白道
   drawMoon(date, lat, lon);
-  drawZodiacScale(date, lat, lon);
 
-  // 星座線
-  ctx.strokeStyle = "rgba(130,175,220,0.55)";
-  ctx.lineWidth = 1.5;
+  // 恒星と星座
+  drawStars(date, lat, lon);
 
-  constellations.forEach(con => {
-    const indices = con[1];
-
-    for (let j = 0; j < indices.length - 1; j++) {
-      const p1 = currentPositions[indices[j]];
-      const p2 = currentPositions[indices[j + 1]];
-
-      if (!p1 || !p2 || p1.alt <= 0 || p2.alt <= 0) {
-        continue;
-      }
-
-      ctx.beginPath();
-      ctx.moveTo(p1.pos.x, p1.pos.y);
-      ctx.lineTo(p2.pos.x, p2.pos.y);
-      ctx.stroke();
-    }
-  });
-
-  // 星座名
-  ctx.font = "15px sans-serif";
-  ctx.fillStyle = "rgba(150,190,230,0.8)";
-  ctx.textAlign = "center";
-
-  const labels = [
-    [0, "おおぐま座"],
-    [7, "こぐま座"],
-    [10,"カシオペヤ座"],
-    [15,"オリオン座"],
-    [22,"おうし座"],
-    [24,"ふたご座"],
-    [26,"しし座"],
-    [29,"おとめ座"],
-    [30,"うしかい座"],
-    [31,"こと座"],
-    [34,"わし座"],
-    [36,"はくちょう座"],
-    [39,"さそり座"],
-    [42,"いて座"],
-    [43,"こいぬ座"],
-    [45,"おおいぬ座"],
-    [51,"ペガサス座"]
-  ];
-
-  labels.forEach(([i,name]) => {
-    const p = currentPositions[i];
-    if (p.alt <= 5) return;
-    ctx.fillText(
-      name,
-      p.pos.x,
-      p.pos.y - 15
-    );
-  });
-
-  // 星
-  currentPositions.forEach((p,i) => {
-    if (p.alt <= 0) return;
-
-    // 等級に応じた星の大きさ
-    const size = Math.max(1.2,4.5-p.mag*0.8);
-
-    ctx.beginPath();
-    ctx.arc(p.pos.x,p.pos.y,size,0,Math.PI*2);
-    ctx.fillStyle = "#fff3cc";
-    ctx.fill();
-
-    // 明るい星には名前を表示
-    if (p.mag <= 1.5) {
-      ctx.font = "12px sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#dce7ff";
-      ctx.fillText(
-        p.name,
-        p.pos.x+size+4,
-        p.pos.y+4
-      );
-    }
-  });
-
+  // 惑星
   drawPlanets(date, lat, lon);
 
   $("info").textContent =
@@ -651,6 +645,109 @@ function drawGrid() {
       C+(R+25)*Math.sin(a),
       C-(R+25)*Math.cos(a)+7
     );
+  });
+}
+
+// 恒星の表示
+function drawStars(date, lat, lon)
+{
+  // 恒星の位置を計算
+  starPositions = calculateStarPositions(date,lat,lon);
+
+  // 星座線
+  ctx.strokeStyle = "rgba(130,175,220,0.55)";
+  ctx.lineWidth = 1.5;
+
+  constellations.forEach(con => {
+    const indices = con[1];
+
+    for (let j = 0; j < indices.length - 1; j++) {
+      const p1 = starPositions[indices[j]];
+      const p2 = starPositions[indices[j + 1]];
+
+      if (!p1 || !p2 || p1.alt <= 0 || p2.alt <= 0) {
+        continue;
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(p1.pos.x, p1.pos.y);
+      ctx.lineTo(p2.pos.x, p2.pos.y);
+      ctx.stroke();
+    }
+  });
+
+  // 星座名
+  ctx.font = "15px sans-serif";
+  ctx.fillStyle = "rgba(150,190,230,0.8)";
+  ctx.textAlign = "center";
+
+  const labels = [
+    [0, "おおぐま座"],
+    [7, "こぐま座"],
+    [10,"カシオペヤ座"],
+    [15,"オリオン座"],
+    [22,"おうし座"],
+    [24,"ふたご座"],
+    [26,"しし座"],
+    [29,"おとめ座"],
+    [30,"うしかい座"],
+    [31,"こと座"],
+    [34,"わし座"],
+    [36,"はくちょう座"],
+    [39,"さそり座"],
+    [42,"いて座"],
+    [43,"こいぬ座"],
+    [45,"おおいぬ座"],
+    [51,"ペガサス座"]
+  ];
+
+  labels.forEach(([i,name]) => {
+    const p = starPositions[i];
+    if (p.alt <= 5) return;
+    ctx.fillText(
+      name,
+      p.pos.x,
+      p.pos.y - 15
+    );
+  });
+
+  // 星
+  starPositions.forEach((p,i) => {
+    if (p.alt <= 0) return;
+
+    // 等級に応じた星の大きさ
+    const size = Math.max(1.2,4.5-p.mag*0.8);
+
+    ctx.beginPath();
+    ctx.arc(p.pos.x,p.pos.y,size,0,Math.PI*2);
+    ctx.fillStyle = "#fff3cc";
+    ctx.fill();
+
+    // 明るい星には名前を表示
+    if (p.mag <= 1.5) {
+      ctx.font = "12px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#dce7ff";
+      ctx.fillText(
+        p.name,
+        p.pos.x+size+4,
+        p.pos.y+4
+      );
+    }
+  });
+}
+
+// 恒星の位置を計算
+function calculateStarPositions(date, lat, lon) {
+  return stars.map(s => {
+    const p = altAz(s[1],s[2],date,lat,lon);
+    return {
+      name:s[0],
+      mag:s[3],
+      alt:p.alt,
+      az:p.az,
+      pos:project(p.alt,p.az)
+    };
   });
 }
 
@@ -862,64 +959,8 @@ function getSunEquatorial(date) {
   };
 }
 
-const PLANET_ORBITS = [
-  {
-    name: "水星", color: "#d8d2c8",
-    node: 48.3313, nodeRate: 3.24587e-5,
-    inclination: 7.0047, inclinationRate: 5.00e-8,
-    perihelion: 29.1241, perihelionRate: 1.01444e-5,
-    semiMajorAxis: 0.387098, eccentricity: 0.205635,
-    eccentricityRate: 5.59e-10,
-    meanAnomaly: 168.6562, meanAnomalyRate: 4.0923344368
-  },
-  {
-    name: "金星", color: "#fff0b2",
-    node: 76.6799, nodeRate: 2.46590e-5,
-    inclination: 3.3946, inclinationRate: 2.75e-8,
-    perihelion: 54.8910, perihelionRate: 1.38374e-5,
-    semiMajorAxis: 0.723330, eccentricity: 0.006773,
-    eccentricityRate: -1.302e-9,
-    meanAnomaly: 48.0052, meanAnomalyRate: 1.6021302244
-  },
-  {
-    name: "火星", color: "#ff887e",
-    node: 49.5574, nodeRate: 2.11081e-5,
-    inclination: 1.8497, inclinationRate: -1.78e-8,
-    perihelion: 286.5016, perihelionRate: 2.92961e-5,
-    semiMajorAxis: 1.523688, eccentricity: 0.093405,
-    eccentricityRate: 2.516e-9,
-    meanAnomaly: 18.6021, meanAnomalyRate: 0.5240207766
-  },
-  {
-    name: "木星", color: "#f0c99d",
-    node: 100.4542, nodeRate: 2.76854e-5,
-    inclination: 1.3030, inclinationRate: -1.557e-7,
-    perihelion: 273.8777, perihelionRate: 1.64505e-5,
-    semiMajorAxis: 5.20256, eccentricity: 0.048498,
-    eccentricityRate: 4.469e-9,
-    meanAnomaly: 19.8950, meanAnomalyRate: 0.0830853001
-  },
-  {
-    name: "土星", color: "#e5d38c",
-    node: 113.6634, nodeRate: 2.38980e-5,
-    inclination: 2.4886, inclinationRate: -1.081e-7,
-    perihelion: 339.3939, perihelionRate: 2.97661e-5,
-    semiMajorAxis: 9.55475, eccentricity: 0.055546,
-    eccentricityRate: -9.499e-9,
-    meanAnomaly: 316.9670, meanAnomalyRate: 0.0334442282
-  }
-];
-
-const EARTH_ORBIT = {
-  node: 0, nodeRate: 0,
-  inclination: 0, inclinationRate: 0,
-  perihelion: 282.9404, perihelionRate: 4.70935e-5,
-  semiMajorAxis: 1, eccentricity: 0.016709,
-  eccentricityRate: -1.151e-9,
-  meanAnomaly: 356.0470, meanAnomalyRate: 0.9856002585
-};
-
-function getHeliocentricPosition(orbit, days) {
+// 日心位置の計算
+function calculateHeliocentricPosition(orbit, days) {
   const toRadians = Math.PI / 180;
   const node = (orbit.node + orbit.nodeRate * days) * toRadians;
   const inclination =
@@ -956,9 +997,10 @@ function getHeliocentricPosition(orbit, days) {
   };
 }
 
+// 惑星の位置を計算
 function calculatePlanetPositions(date, lat, lon) {
   const days = julianDate(date) - 2451543.5;
-  const sunVector = getHeliocentricPosition(EARTH_ORBIT, days);
+  const sunVector = calculateHeliocentricPosition(EARTH_ORBIT, days);
   const earth = {
     x: -sunVector.x,
     y: -sunVector.y,
@@ -969,7 +1011,7 @@ function calculatePlanetPositions(date, lat, lon) {
   const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
 
   return PLANET_ORBITS.map(planet => {
-    const heliocentric = getHeliocentricPosition(planet, days);
+    const heliocentric = calculateHeliocentricPosition(planet, days);
     const x = heliocentric.x - earth.x;
     const y = heliocentric.y - earth.y;
     const z = heliocentric.z - earth.z;
@@ -1099,6 +1141,7 @@ function getMoonEquatorial(date) {
   };
 }
 
+// 月齢を計算
 function getMoonAge(date) {
   const moon = getMoonEquatorial(date);
   const sun = getSunEquatorial(date);
@@ -1106,6 +1149,7 @@ function getMoonAge(date) {
   return elongation / 360 * 29.530588853;
 }
 
+// 月の昇交点
 function getMoonAscendingNode(date) {
   const d = julianDate(date) - 2451543.5;
   return (125.1228 - 0.0529538083 * d) * Math.PI / 180;
@@ -1212,6 +1256,7 @@ function drawMoon(date, lat, lon) {
   ctx.restore();
 }
 
+// 惑星を描画
 function drawPlanets(date, lat, lon) {
   calculatePlanetPositions(date, lat, lon).forEach(planet => {
     if (planet.alt <= 0) return;
@@ -1239,8 +1284,8 @@ function drawPlanets(date, lat, lon) {
   });
 }
 
-// 黄道と太陽を描画
-function drawSunAndEcliptic(date, lat, lon) {
+// 太陽と黄道を描画
+function drawSun(date, lat, lon) {
   const ctx = canvas.getContext("2d");
 
   // 黄道傾斜角
@@ -1354,8 +1399,11 @@ function drawSunAndEcliptic(date, lat, lon) {
   }
 
   ctx.restore();
+
+  drawZodiacScale(date, lat, lon);
 }
 
+// 赤経・赤緯の座標線を描画
 function drawEquatorialGrid(date, lat, lon) {
   const ctx = canvas.getContext("2d");
 
@@ -1552,7 +1600,9 @@ function drawZodiacScale(date, lat, lon) {
   ctx.restore();
 }
 
+//******************************
 // 星のクリック判定
+//******************************
 canvas.addEventListener("click",e => {
   const rect = canvas.getBoundingClientRect();
   const x = (e.clientX-rect.left)*800/rect.width;
@@ -1561,7 +1611,7 @@ canvas.addEventListener("click",e => {
   let nearest = null;
   let minDist = 15;
 
-  currentPositions.forEach(p => {
+  starPositions.forEach(p => {
     if (p.alt <= 0) return;
     const dx=x-p.pos.x;
     const dy=y-p.pos.y;
@@ -1582,17 +1632,30 @@ canvas.addEventListener("click",e => {
   }
 });
 
-// UI
+//******************************
+// その他のUIの操作
+//******************************
+
+// 日時をローカル時刻で設定
+function setNow() {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  $("datetime").value = d.toISOString().slice(0,16);
+}
+
+// 観測日時, 緯度, 経度の入力
 ["datetime","lat","lon"]
 .forEach(id => {
   $(id).addEventListener("change",draw);
 });
 
+// 現在時刻ボタン
 $("now").onclick = () => {
   setNow();
   draw();
 };
 
+// 1時間戻るボタン
 $("prev").onclick = () => {
   const d = new Date($("datetime").value);
   d.setHours(d.getHours()-1);
@@ -1605,6 +1668,7 @@ $("prev").onclick = () => {
   draw();
 };
 
+// 1時間進ボタン
 $("next").onclick = () => {
   const d = new Date($("datetime").value);
   d.setHours(d.getHours()+1);
@@ -1617,10 +1681,14 @@ $("next").onclick = () => {
   draw();
 };
 
+//******************************
 // 初期化
+//******************************
+
 setNow();
 draw();
 
+// PWA（Progressive Web Apps) 対応
 // sw.js をService Workerとして登録
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
