@@ -68,17 +68,6 @@ button:hover { background: #3b5275; }
   padding: 10px;
   color: #ffd98b;
 }
-.options {
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-  margin: 10px;
-  font-size: 14px;
-}
-.options label {
-  color: #e3eaf5;
-  font-size: 14px;
-}
 </style>
 </head>
 <body>
@@ -213,13 +202,11 @@ const STARS = [
 ];
 
 // 星座名, 恒星番号（stars配列の添字）
-// ※ 一筆書きできない場合は複数行
 const CONSTELLATIONS = [
   ["おおぐま座", [0,1,2,3,4,5,6]],
   ["こぐま座", [7,8,9]],
   ["カシオペヤ座", [10,11,12,13,14]],
-  ["オリオン座", [15,16,19,20,21,17,15]],
-  ["オリオン座", [17,18,19]],
+  ["オリオン座", [15,16,19,20,21,17,15]], ["", [17,18,19]], 
   ["おうし座", [22,23]],
   ["ふたご座", [24,25]],
   ["しし座", [26,28,27]],
@@ -231,8 +218,7 @@ const CONSTELLATIONS = [
   ["さそり座", [39,40,41]],
   ["いて座", [42]],
   ["こいぬ座", [43,44]],
-  ["おおいぬ座", [45,47,48,49,48,50]],
-  ["おおいぬ座", [45,46]],
+  ["おおいぬ座", [45,47,48,49,48,50]], ["", [45,46]], 
   ["ペガサス座", [51,52,54,53,51,55]]
 ];
 
@@ -392,12 +378,26 @@ function project(alt, az) {
   };
 }
 
+// 黄道傾斜角を計算 (地球の赤道傾斜角 約23度)
+// date: 日時
+// return: 黄道傾斜角
+function axialTilt(date){
+  const JD = julianDate(date);
+  const n = JD - 2451545.0;
+  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
+  return epsilon;
+}
+
 // 太陽の赤経・赤緯を計算
 // date: 日時
 // return: {ra: 赤経, dec: 赤緯, longitude: 黄経}
 function sunEquatorial(date) {
-  const JD = date.getTime() / 86400000 + 2440587.5;
+
+  const JD = julianDate(date);
   const n = JD - 2451545.0;
+
+  // 黄道傾斜角
+  const epsilon = axialTilt(date);
 
   // 太陽の平均黄経
   const L = (280.460 + 0.9856474 * n) % 360;
@@ -405,28 +405,19 @@ function sunEquatorial(date) {
   // 太陽の平均近点角
   const g = (357.528 + 0.9856003 * n) * Math.PI / 180;
 
-  // 太陽の黄経（度）
-  const lambda =
-    (L + 1.915 * Math.sin(g)
-       + 0.020 * Math.sin(2*g) + 360) % 360;
-
-  // 黄道傾斜角
-  const epsilon =
-    (23.439 - 0.0000004 * n) * Math.PI / 180;
-
+  // 太陽の黄経 [度] → [rad]
+  const lambda = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2*g) + 360) % 360;
   const lam = lambda * Math.PI / 180;
 
-  // 赤経（度から時に変換）
-  let ra = Math.atan2(
+  // 赤経 [度] → [時]
+  let ra = Math.atan2( 
     Math.cos(epsilon) * Math.sin(lam),
     Math.cos(lam)
   ) * 180 / Math.PI;
-
   if (ra < 0) ra += 360;
-
   ra = ra / 15; // 度 → 時
 
-  // 赤緯（度）
+  // 赤緯 [度]
   const dec = Math.asin(
     Math.sin(epsilon) * Math.sin(lam)
   ) * 180 / Math.PI;
@@ -527,13 +518,8 @@ function drawBezelScales(date) {
   const yearStart = new Date(date.getFullYear(), 0, 1);
   const nextYear = new Date(date.getFullYear()+1, 0, 1);
   const daysInYear = (nextYear-yearStart)/86400000;
-
-  const dayOfYear =
-    Math.floor((date-yearStart)/86400000);
-
-  const hour =
-    date.getHours() +
-    date.getMinutes()/60;
+  const dayOfYear = Math.floor((date-yearStart)/86400000);
+  const hour = date.getHours() + date.getMinutes()/60;
 
   // 円と目盛りの基本設定
   ctx.save();
@@ -602,12 +588,8 @@ function drawBezelScales(date) {
   for(let m=0; m<12; m++) {
     const start = new Date(date.getFullYear(),m,1);
     const end = new Date(date.getFullYear(),m+1,1);
-
-    const midDay =
-      ((start-yearStart)+(end-start)/2)/86400000;
-
+    const midDay =((start-yearStart)+(end-start)/2)/86400000;
     const angle = (midDay-dayOfYear)/daysInYear*Math.PI*2 - hour/24*Math.PI*2 - Math.PI/2;
-
     const r = dateR+17;
 
     ctx.fillStyle = "#ffd080";
@@ -622,15 +604,11 @@ function drawBezelScales(date) {
 
   // 時刻目盛り
   for(let h=0; h<24; h++) {
-    const angle =
-      -Math.PI/2 - h/24*Math.PI*2;
-
+    const angle = -Math.PI/2 - h/24*Math.PI*2;
     const major = h%2===0;
     const length = major ? 13 : 6;
 
-    ctx.strokeStyle = major ?
-      "#d5dfed" : "#788ba5";
-
+    ctx.strokeStyle = major ? "#d5dfed" : "#788ba5";
     ctx.lineWidth = major ? 1.5 : 1;
 
     ctx.beginPath();
@@ -747,6 +725,9 @@ function drawEquatorialGrid(date, lat, lon) {
   ctx.save();
 
   // 線を描画する共通処理
+  // getPosition: 座標を取得する関数
+  // color: 線の色
+  // width: 線の太さ
   function drawCoordinateLine(getPosition, color, width) {
     ctx.beginPath();
 
@@ -755,7 +736,6 @@ function drawEquatorialGrid(date, lat, lon) {
     // 地平線より下に出た場合は線を途切れさせる
     for (let i = 0; i <= 180; i++) {
       const eq = getPosition(i);
-
       const p = altAz(eq.ra, eq.dec, date, lat, lon);
 
       if (p.alt > 0) {
@@ -877,9 +857,7 @@ function drawSun(date, lat, lon) {
 function drawEcliptic(date, lat, lon) {
 
   // 黄道傾斜角
-  const JD = date.getTime() / 86400000 + 2440587.5;
-  const n = JD - 2451545.0;
-  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
+  const epsilon = axialTilt(date);
 
   ctx.save();
 
@@ -938,9 +916,7 @@ function drawEcliptic(date, lat, lon) {
 function drawEclipticScale(date, lat, lon) {
 
   // 黄道傾斜角
-  const JD = date.getTime() / 86400000 + 2440587.5;
-  const n = JD - 2451545.0;
-  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
+  const epsilon = axialTilt(date);
 
   const points = [
     { lambda: 0,   label: "春分" },
@@ -1027,7 +1003,6 @@ function drawEclipticScale(date, lat, lon) {
       );
       ctx.stroke();
     }
-
   }
 
   // 春分点・夏至点・秋分点・冬至点のラベル
@@ -1067,6 +1042,7 @@ function drawEclipticScale(date, lat, lon) {
 
 // 月の赤経・赤緯を計算
 // date: 日時
+// return: {ra: 赤経, dec: 赤緯, longitude: 黄経}
 function moonEquatorial(date) {
   const d = julianDate(date) - 2451543.5;
   const sunMeanAnomaly = (356.0470 + 0.9856002585 * d) * Math.PI / 180;
@@ -1125,9 +1101,9 @@ function moonEquatorial(date) {
     0.017 * Math.sin(2 * meanAnomaly + argumentOfLatitude)
   ) * Math.PI / 180;
 
-  const JD = julianDate(date);
-  const n = JD - 2451545.0;
-  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
+  // 黄道傾斜角
+  const epsilon = axialTilt(date);
+
   const x = Math.cos(longitude) * Math.cos(latitude);
   const y = Math.sin(longitude) * Math.cos(latitude);
   const z = Math.sin(latitude);
@@ -1151,6 +1127,7 @@ function moonEquatorial(date) {
 
 // 月齢を計算
 // date: 日時
+// return: 月齢 [日]
 function moonAge(date) {
   const moon = moonEquatorial(date);
   const sun = sunEquatorial(date);
@@ -1160,6 +1137,7 @@ function moonAge(date) {
 
 // 月の昇交点
 // date: 日時
+// return: 昇交点
 function moonAscendingNode(date) {
   const d = julianDate(date) - 2451543.5;
   return (125.1228 - 0.0529538083 * d) * Math.PI / 180;
@@ -1224,9 +1202,10 @@ function drawMoon(date, lat, lon) {
 // lat: 緯度
 // lon: 経度
 function drawLunarOrbit(date, lat, lon) {
-  const JD = julianDate(date);
-  const n = JD - 2451545.0;
-  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
+
+  // 黄道傾斜角
+  const epsilon = axialTilt(date);
+
   const node = moonAscendingNode(date);
   const inclination = 5.1454 * Math.PI / 180;
 
@@ -1315,28 +1294,12 @@ function drawStars(date, lat, lon)
   ctx.fillStyle = "rgba(150,190,230,0.8)";
   ctx.textAlign = "center";
 
-  const labels = [
-    [0, "おおぐま座"],
-    [7, "こぐま座"],
-    [10,"カシオペヤ座"],
-    [15,"オリオン座"],
-    [22,"おうし座"],
-    [24,"ふたご座"],
-    [26,"しし座"],
-    [29,"おとめ座"],
-    [30,"うしかい座"],
-    [31,"こと座"],
-    [34,"わし座"],
-    [36,"はくちょう座"],
-    [39,"さそり座"],
-    [42,"いて座"],
-    [43,"こいぬ座"],
-    [45,"おおいぬ座"],
-    [51,"ペガサス座"]
-  ];
-
-  labels.forEach(([i,name]) => {
-    const p = starPositions[i];
+  CONSTELLATIONS.forEach(con => {
+    const name = con[0];
+    const indices = con[1];
+    const index = indices[0];
+    if(name === "") return;
+    const p = starPositions[index];
     if (p.alt <= 5) return;
     ctx.fillText(
       name,
@@ -1375,6 +1338,7 @@ function drawStars(date, lat, lon)
 // date: 日時
 // lat: 緯度
 // lon: 経度
+// return: {name: 星の名前, mag: 視等級, alt: 高度, az: 方位, pos: 投影座標(x,y) }
 function getStarPositions(date, lat, lon) {
   return STARS.map(s => {
     const p = altAz(s[1],s[2],date,lat,lon);
@@ -1392,29 +1356,20 @@ function getStarPositions(date, lat, lon) {
 // 惑星の描画
 //******************************
 
-// 日心位置の計算
+// 日心座標の計算
 // orbit: 惑星の軌道
 // days: 1999年12月31日 00:00（UTC）を起点（0日）とした日数
+// return: 日心座標 (x, y, z)
 function heliocentricPosition(orbit, days) {
   const toRadians = Math.PI / 180;
   const node = (orbit.node + orbit.nodeRate * days) * toRadians;
-  const inclination =
-    (orbit.inclination + orbit.inclinationRate * days) * toRadians;
-  const perihelion =
-    (orbit.perihelion + orbit.perihelionRate * days) * toRadians;
-  const eccentricity =
-    orbit.eccentricity + orbit.eccentricityRate * days;
-  const meanAnomaly = (
-    (orbit.meanAnomaly + orbit.meanAnomalyRate * days) % 360 + 360
-  ) % 360 * toRadians;
-  const eccentricAnomaly = meanAnomaly +
-    eccentricity * Math.sin(meanAnomaly) *
-    (1 + eccentricity * Math.cos(meanAnomaly));
-  const x = orbit.semiMajorAxis *
-    (Math.cos(eccentricAnomaly) - eccentricity);
-  const y = orbit.semiMajorAxis *
-    Math.sqrt(1 - eccentricity * eccentricity) *
-    Math.sin(eccentricAnomaly);
+  const inclination  = (orbit.inclination  + orbit.inclinationRate  * days) * toRadians;
+  const perihelion   = (orbit.perihelion   + orbit.perihelionRate   * days) * toRadians;
+  const eccentricity =  orbit.eccentricity + orbit.eccentricityRate * days;
+  const meanAnomaly = ((orbit.meanAnomaly  + orbit.meanAnomalyRate  * days) % 360 + 360) % 360 * toRadians;
+  const eccentricAnomaly = meanAnomaly + eccentricity * Math.sin(meanAnomaly) * (1 + eccentricity * Math.cos(meanAnomaly));
+  const x = orbit.semiMajorAxis * (Math.cos(eccentricAnomaly) - eccentricity);
+  const y = orbit.semiMajorAxis *  Math.sqrt(1 - eccentricity * eccentricity) * Math.sin(eccentricAnomaly);
   const trueAnomaly = Math.atan2(y, x);
   const radius = Math.hypot(x, y);
   const orbitalLongitude = trueAnomaly + perihelion;
@@ -1436,6 +1391,7 @@ function heliocentricPosition(orbit, days) {
 // date: 日時
 // lat: 緯度
 // lon: 経度
+// return: {name: 惑星の名前, color: 表示色, alt: 高度, pos: 投影座標(x,y) }
 function planetPositions(date, lat, lon) {
   const days = julianDate(date) - 2451543.5;
   const sunVector = heliocentricPosition(EARTH_ORBIT, days);
@@ -1444,9 +1400,9 @@ function planetPositions(date, lat, lon) {
     y: -sunVector.y,
     z: -sunVector.z
   };
-  const JD = julianDate(date);
-  const n = JD - 2451545.0;
-  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
+
+  // 黄道傾斜角
+  const epsilon = axialTilt(date);
 
   return PLANET_ORBITS.map(planet => {
     const heliocentric = heliocentricPosition(planet, days);
@@ -1611,9 +1567,7 @@ canvas.addEventListener("pointermove", e => {
     // 1年を一周として日付を変更
     const yearStart = new Date(original.getFullYear(), 0, 1);
     const nextYear = new Date(original.getFullYear() + 1, 0, 1);
-
-    const daysInYear =
-      (nextYear - yearStart) / 86400000;
+    const daysInYear = (nextYear - yearStart) / 86400000;
 
     // 日付目盛りの回転方向と日付の増減方向は逆
     const dayOffset = Math.round(
