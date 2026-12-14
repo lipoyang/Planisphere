@@ -120,7 +120,7 @@ button:hover { background: #3b5275; }
 //******************************
 
 // 恒星の 名前, 赤経(時), 赤緯(度), 視等級
-const stars = [
+const STARS = [
   // おおぐま座
   ["ドゥーベ",11.062,61.751,1.8],
   ["メラク",11.031,56.382,2.4],
@@ -214,7 +214,7 @@ const stars = [
 
 // 星座名, 恒星番号（stars配列の添字）
 // ※ 一筆書きできない場合は複数行
-const constellations = [
+const CONSTELLATIONS = [
   ["おおぐま座", [0,1,2,3,4,5,6]],
   ["こぐま座", [7,8,9]],
   ["カシオペヤ座", [10,11,12,13,14]],
@@ -539,11 +539,56 @@ function project(alt, az) {
   };
 }
 
+// 太陽の赤経・赤緯を計算
+// date: 日時
+// return: {ra: 赤経, dec: 赤緯, longitude: 黄経}
+function calculateSunEquatorial(date) {
+  const JD = date.getTime() / 86400000 + 2440587.5;
+  const n = JD - 2451545.0;
+
+  // 太陽の平均黄経
+  const L = (280.460 + 0.9856474 * n) % 360;
+
+  // 太陽の平均近点角
+  const g = (357.528 + 0.9856003 * n) * Math.PI / 180;
+
+  // 太陽の黄経（度）
+  const lambda =
+    (L + 1.915 * Math.sin(g)
+       + 0.020 * Math.sin(2*g) + 360) % 360;
+
+  // 黄道傾斜角
+  const epsilon =
+    (23.439 - 0.0000004 * n) * Math.PI / 180;
+
+  const lam = lambda * Math.PI / 180;
+
+  // 赤経（度から時に変換）
+  let ra = Math.atan2(
+    Math.cos(epsilon) * Math.sin(lam),
+    Math.cos(lam)
+  ) * 180 / Math.PI;
+
+  if (ra < 0) ra += 360;
+
+  ra = ra / 15; // 度 → 時
+
+  // 赤緯（度）
+  const dec = Math.asin(
+    Math.sin(epsilon) * Math.sin(lam)
+  ) * 180 / Math.PI;
+
+  return {
+    ra: ra,
+    dec: dec,
+    longitude: lambda
+  };
+}
+
 //******************************
-// 星図の描画
+// 星図の描画 (トップの関数)
 //******************************
 
-// 星図の描画 (トップの関数)
 function draw() {
 
   // 日時, 緯度, 経度の取得
@@ -565,18 +610,11 @@ function draw() {
   // 日中は天を明るく表示
   drawDaylight(date, lat, lon);
 
-  // 円形の地平線
-  ctx.strokeStyle = "#7386a3";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(C,C,R,0,Math.PI*2);
-  ctx.stroke();
-
-  // 月日・時刻目盛り
+  // 日付・時刻目盛り
   drawCalendarScales(date);
 
-  // 高度・方位の目盛り
-  drawGrid();
+  // 地平線・高度・方位の座標線
+  drawHorizontalGrid();
 
   // 赤経・赤緯の座標線
   drawEquatorialGrid(date, lat, lon);
@@ -598,160 +636,36 @@ function draw() {
     "　観測地点：" + lat + "°, " + lon + "°";
 }
 
-// 方位・高度目盛り
-function drawGrid() {
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = "rgba(110,145,185,0.35)";
+//******************************
+// 目盛り・座標線などの描画
+//******************************
 
-  // 高度線（30度ごと）
-/*
-  for (let alt=30; alt<=60; alt+=30) {
-    const r = (90-alt)/90*R;
-    ctx.beginPath();
-    ctx.arc(C,C,r,0,Math.PI*2);
-    ctx.stroke();
+// 太陽が地平線上にある場合、星図の円内だけ空を明るくする描画
+// date: 日時
+// lat: 緯度
+// lon: 経度
+function drawDaylight(date, lat, lon) {
+  const sun = calculateSunEquatorial(date);
+  const position = altAz(sun.ra, sun.dec, date, lat, lon);
+  if (position.alt <= 0) return;
 
-    ctx.fillStyle = "#8ea3c0";
-    ctx.font = "12px sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(alt+"°",C+r+4,C);
-  }
-*/
-  // 方位線
-  for (let az=0; az<360; az+=90) {
-    const a = az*Math.PI/180;
-    ctx.beginPath();
-    ctx.moveTo(C,C);
-    ctx.lineTo(
-      C+R*Math.sin(a),
-      C-R*Math.cos(a)
-    );
-    ctx.stroke();
-  }
+  const intensity = Math.min(position.alt / 60, 1); // 高度60度を明度の上限に
+  const red   = 75;  //Math.round(230 - 155 * intensity);
+  const green = 140; //Math.round(130 +  10 * intensity);
+  const blue  = 210; //Math.round( 80 + 130 * intensity);
+  const opacity = 0.2 + intensity * 0.35;
 
-  // 方位表示
-  const directions = [
-    ["北",0],["西",90],["南",180],["東",270]
-  ];
-
-  ctx.font = "bold 22px sans-serif";
-  ctx.textAlign = "center";
-
-  directions.forEach(([name,az]) => {
-    const a = az*Math.PI/180;
-    ctx.fillStyle = "#ffcf80";
-    ctx.fillText(
-      name,
-      C+(R+25)*Math.sin(a),
-      C-(R+25)*Math.cos(a)+7
-    );
-  });
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(C, C, R, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = `rgba(${red},${green},${blue},${opacity})`;
+  ctx.fillRect(C - R, C - R, R * 2, R * 2);
+  ctx.restore();
 }
 
-// 恒星の表示
-function drawStars(date, lat, lon)
-{
-  // 恒星の位置を計算
-  starPositions = calculateStarPositions(date,lat,lon);
-
-  // 星座線
-  ctx.strokeStyle = "rgba(130,175,220,0.55)";
-  ctx.lineWidth = 1.5;
-
-  constellations.forEach(con => {
-    const indices = con[1];
-
-    for (let j = 0; j < indices.length - 1; j++) {
-      const p1 = starPositions[indices[j]];
-      const p2 = starPositions[indices[j + 1]];
-
-      if (!p1 || !p2 || p1.alt <= 0 || p2.alt <= 0) {
-        continue;
-      }
-
-      ctx.beginPath();
-      ctx.moveTo(p1.pos.x, p1.pos.y);
-      ctx.lineTo(p2.pos.x, p2.pos.y);
-      ctx.stroke();
-    }
-  });
-
-  // 星座名
-  ctx.font = "15px sans-serif";
-  ctx.fillStyle = "rgba(150,190,230,0.8)";
-  ctx.textAlign = "center";
-
-  const labels = [
-    [0, "おおぐま座"],
-    [7, "こぐま座"],
-    [10,"カシオペヤ座"],
-    [15,"オリオン座"],
-    [22,"おうし座"],
-    [24,"ふたご座"],
-    [26,"しし座"],
-    [29,"おとめ座"],
-    [30,"うしかい座"],
-    [31,"こと座"],
-    [34,"わし座"],
-    [36,"はくちょう座"],
-    [39,"さそり座"],
-    [42,"いて座"],
-    [43,"こいぬ座"],
-    [45,"おおいぬ座"],
-    [51,"ペガサス座"]
-  ];
-
-  labels.forEach(([i,name]) => {
-    const p = starPositions[i];
-    if (p.alt <= 5) return;
-    ctx.fillText(
-      name,
-      p.pos.x,
-      p.pos.y - 15
-    );
-  });
-
-  // 星
-  starPositions.forEach((p,i) => {
-    if (p.alt <= 0) return;
-
-    // 等級に応じた星の大きさ
-    const size = Math.max(1.2,4.5-p.mag*0.8);
-
-    ctx.beginPath();
-    ctx.arc(p.pos.x,p.pos.y,size,0,Math.PI*2);
-    ctx.fillStyle = "#fff3cc";
-    ctx.fill();
-
-    // 明るい星には名前を表示
-    if (p.mag <= 1.5) {
-      ctx.font = "12px sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#dce7ff";
-      ctx.fillText(
-        p.name,
-        p.pos.x+size+4,
-        p.pos.y+4
-      );
-    }
-  });
-}
-
-// 恒星の位置を計算
-function calculateStarPositions(date, lat, lon) {
-  return stars.map(s => {
-    const p = altAz(s[1],s[2],date,lat,lon);
-    return {
-      name:s[0],
-      mag:s[3],
-      alt:p.alt,
-      az:p.az,
-      pos:project(p.alt,p.az)
-    };
-  });
-}
-
-// 月日・時刻の目盛り
+// 月日・時刻の目盛りの描画
+// date: 日時
 function drawCalendarScales(date) {
   const ctx = canvas.getContext("2d");
 
@@ -917,374 +831,141 @@ function drawCalendarScales(date) {
   ctx.restore();
 }
 
-// 太陽の赤経・赤緯を計算
-function getSunEquatorial(date) {
-  const JD = date.getTime() / 86400000 + 2440587.5;
-  const n = JD - 2451545.0;
+// 地平線・高度・方位の座標線の描画
+function drawHorizontalGrid() {
 
-  // 太陽の平均黄経
-  const L = (280.460 + 0.9856474 * n) % 360;
-
-  // 太陽の平均近点角
-  const g = (357.528 + 0.9856003 * n) * Math.PI / 180;
-
-  // 太陽の黄経（度）
-  const lambda =
-    (L + 1.915 * Math.sin(g)
-       + 0.020 * Math.sin(2*g) + 360) % 360;
-
-  // 黄道傾斜角
-  const epsilon =
-    (23.439 - 0.0000004 * n) * Math.PI / 180;
-
-  const lam = lambda * Math.PI / 180;
-
-  // 赤経（度から時に変換）
-  let ra = Math.atan2(
-    Math.cos(epsilon) * Math.sin(lam),
-    Math.cos(lam)
-  ) * 180 / Math.PI;
-
-  if (ra < 0) ra += 360;
-
-  // 赤緯（度）
-  const dec = Math.asin(
-    Math.sin(epsilon) * Math.sin(lam)
-  ) * 180 / Math.PI;
-
-  return {
-    ra: ra / 15,
-    dec: dec,
-    longitude: lambda
-  };
-}
-
-// 日心位置の計算
-function calculateHeliocentricPosition(orbit, days) {
-  const toRadians = Math.PI / 180;
-  const node = (orbit.node + orbit.nodeRate * days) * toRadians;
-  const inclination =
-    (orbit.inclination + orbit.inclinationRate * days) * toRadians;
-  const perihelion =
-    (orbit.perihelion + orbit.perihelionRate * days) * toRadians;
-  const eccentricity =
-    orbit.eccentricity + orbit.eccentricityRate * days;
-  const meanAnomaly = (
-    (orbit.meanAnomaly + orbit.meanAnomalyRate * days) % 360 + 360
-  ) % 360 * toRadians;
-  const eccentricAnomaly = meanAnomaly +
-    eccentricity * Math.sin(meanAnomaly) *
-    (1 + eccentricity * Math.cos(meanAnomaly));
-  const x = orbit.semiMajorAxis *
-    (Math.cos(eccentricAnomaly) - eccentricity);
-  const y = orbit.semiMajorAxis *
-    Math.sqrt(1 - eccentricity * eccentricity) *
-    Math.sin(eccentricAnomaly);
-  const trueAnomaly = Math.atan2(y, x);
-  const radius = Math.hypot(x, y);
-  const orbitalLongitude = trueAnomaly + perihelion;
-
-  return {
-    x: radius * (
-      Math.cos(node) * Math.cos(orbitalLongitude) -
-      Math.sin(node) * Math.sin(orbitalLongitude) * Math.cos(inclination)
-    ),
-    y: radius * (
-      Math.sin(node) * Math.cos(orbitalLongitude) +
-      Math.cos(node) * Math.sin(orbitalLongitude) * Math.cos(inclination)
-    ),
-    z: radius * Math.sin(orbitalLongitude) * Math.sin(inclination)
-  };
-}
-
-// 惑星の位置を計算
-function calculatePlanetPositions(date, lat, lon) {
-  const days = julianDate(date) - 2451543.5;
-  const sunVector = calculateHeliocentricPosition(EARTH_ORBIT, days);
-  const earth = {
-    x: -sunVector.x,
-    y: -sunVector.y,
-    z: -sunVector.z
-  };
-  const JD = julianDate(date);
-  const n = JD - 2451545.0;
-  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
-
-  return PLANET_ORBITS.map(planet => {
-    const heliocentric = calculateHeliocentricPosition(planet, days);
-    const x = heliocentric.x - earth.x;
-    const y = heliocentric.y - earth.y;
-    const z = heliocentric.z - earth.z;
-    const distance = Math.hypot(x, y, z);
-
-    let ra = Math.atan2(
-      y * Math.cos(epsilon) - z * Math.sin(epsilon),
-      x
-    ) * 180 / Math.PI;
-    if (ra < 0) ra += 360;
-
-    const dec = Math.asin(
-      (y * Math.sin(epsilon) + z * Math.cos(epsilon)) / distance
-    ) * 180 / Math.PI;
-    const horizontal = altAz(ra / 15, dec, date, lat, lon);
-
-    return {
-      name: planet.name,
-      color: planet.color,
-      alt: horizontal.alt,
-      pos: project(horizontal.alt, horizontal.az)
-    };
-  });
-}
-
-// 太陽が地平線上にある場合、星図の円内だけ空を明るくする
-function drawDaylight(date, lat, lon) {
-  const sun = getSunEquatorial(date);
-  const position = altAz(sun.ra, sun.dec, date, lat, lon);
-  if (position.alt <= 0) return;
-
-  const intensity = Math.min(position.alt / 60, 1); // 高度60度を明度の上限に
-  const red   = 75;  //Math.round(230 - 155 * intensity);
-  const green = 140; //Math.round(130 +  10 * intensity);
-  const blue  = 210; //Math.round( 80 + 130 * intensity);
-  const opacity = 0.2 + intensity * 0.35;
-
-  ctx.save();
+ // 円形の地平線
+  ctx.strokeStyle = "#7386a3";
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(C, C, R, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.fillStyle = `rgba(${red},${green},${blue},${opacity})`;
-  ctx.fillRect(C - R, C - R, R * 2, R * 2);
-  ctx.restore();
-}
-
-// 月の赤経・赤緯を計算
-function getMoonEquatorial(date) {
-  const d = julianDate(date) - 2451543.5;
-  const sunMeanAnomaly = (356.0470 + 0.9856002585 * d) * Math.PI / 180;
-  const sunPerihelion = (282.9404 + 4.70935e-5 * d) * Math.PI / 180;
-  const sunLongitude = sunMeanAnomaly + sunPerihelion;
-
-  const node = getMoonAscendingNode(date);
-  const inclination = 5.1454 * Math.PI / 180;
-  const perihelion = (318.0634 + 0.1643573223 * d) * Math.PI / 180;
-  const eccentricity = 0.0549;
-  const meanAnomaly = (115.3654 + 13.0649929509 * d) * Math.PI / 180;
-  const eccentricAnomaly = meanAnomaly +
-    eccentricity * Math.sin(meanAnomaly) * (1 + eccentricity * Math.cos(meanAnomaly));
-
-  const xv = Math.cos(eccentricAnomaly) - eccentricity;
-  const yv = Math.sqrt(1 - eccentricity * eccentricity) * Math.sin(eccentricAnomaly);
-  const trueAnomaly = Math.atan2(yv, xv);
-  const radius = Math.hypot(xv, yv);
-  const orbitalLongitude = trueAnomaly + perihelion;
-
-  const xh = radius * (
-    Math.cos(node) * Math.cos(orbitalLongitude) -
-    Math.sin(node) * Math.sin(orbitalLongitude) * Math.cos(inclination)
-  );
-  const yh = radius * (
-    Math.sin(node) * Math.cos(orbitalLongitude) +
-    Math.cos(node) * Math.sin(orbitalLongitude) * Math.cos(inclination)
-  );
-  const zh = radius * Math.sin(orbitalLongitude) * Math.sin(inclination);
-
-  let longitude = Math.atan2(yh, xh);
-  let latitude = Math.atan2(zh, Math.hypot(xh, yh));
-  const meanLongitude = node + perihelion + meanAnomaly;
-  const elongation = meanLongitude - sunLongitude;
-  const argumentOfLatitude = meanLongitude - node;
-
-  longitude += (
-    -1.274 * Math.sin(meanAnomaly - 2 * elongation) +
-    0.658 * Math.sin(2 * elongation) -
-    0.186 * Math.sin(sunMeanAnomaly) -
-    0.059 * Math.sin(2 * meanAnomaly - 2 * elongation) -
-    0.057 * Math.sin(meanAnomaly - 2 * elongation + sunMeanAnomaly) +
-    0.053 * Math.sin(meanAnomaly + 2 * elongation) +
-    0.046 * Math.sin(2 * elongation - sunMeanAnomaly) +
-    0.041 * Math.sin(meanAnomaly - sunMeanAnomaly) -
-    0.035 * Math.sin(elongation) -
-    0.031 * Math.sin(meanAnomaly + sunMeanAnomaly) -
-    0.015 * Math.sin(2 * argumentOfLatitude - 2 * elongation) +
-    0.011 * Math.sin(meanAnomaly - 4 * elongation)
-  ) * Math.PI / 180;
-  latitude += (
-    -0.173 * Math.sin(argumentOfLatitude - 2 * elongation) -
-    0.055 * Math.sin(meanAnomaly - argumentOfLatitude - 2 * elongation) -
-    0.046 * Math.sin(meanAnomaly + argumentOfLatitude - 2 * elongation) +
-    0.033 * Math.sin(argumentOfLatitude + 2 * elongation) +
-    0.017 * Math.sin(2 * meanAnomaly + argumentOfLatitude)
-  ) * Math.PI / 180;
-
-  const JD = julianDate(date);
-  const n = JD - 2451545.0;
-  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
-  const x = Math.cos(longitude) * Math.cos(latitude);
-  const y = Math.sin(longitude) * Math.cos(latitude);
-  const z = Math.sin(latitude);
-
-  let ra = Math.atan2(
-    y * Math.cos(epsilon) - z * Math.sin(epsilon),
-    x
-  ) * 180 / Math.PI;
-  if (ra < 0) ra += 360;
-
-  const dec = Math.asin(
-    y * Math.sin(epsilon) + z * Math.cos(epsilon)
-  ) * 180 / Math.PI;
-
-  return {
-    ra: ra / 15,
-    dec,
-    longitude: (longitude * 180 / Math.PI + 360) % 360
-  };
-}
-
-// 月齢を計算
-function getMoonAge(date) {
-  const moon = getMoonEquatorial(date);
-  const sun = getSunEquatorial(date);
-  const elongation = (moon.longitude - sun.longitude + 360) % 360;
-  return elongation / 360 * 29.530588853;
-}
-
-// 月の昇交点
-function getMoonAscendingNode(date) {
-  const d = julianDate(date) - 2451543.5;
-  return (125.1228 - 0.0529538083 * d) * Math.PI / 180;
-}
-
-// 白道を描画
-function drawLunarOrbit(date, lat, lon) {
-  const JD = julianDate(date);
-  const n = JD - 2451545.0;
-  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
-  const node = getMoonAscendingNode(date);
-  const inclination = 5.1454 * Math.PI / 180;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.strokeStyle = "rgba(220,232,255,0.65)";
-  ctx.lineWidth = 1.5;
-  ctx.setLineDash([5, 4]);
-
-  let drawing = false;
-
-  for (let longitude = 0; longitude <= 360; longitude += 2) {
-    const lambda = longitude * Math.PI / 180;
-    const beta = Math.asin(
-      Math.sin(inclination) * Math.sin(lambda - node)
-    );
-    const x = Math.cos(lambda) * Math.cos(beta);
-    const y = Math.sin(lambda) * Math.cos(beta);
-    const z = Math.sin(beta);
-
-    let ra = Math.atan2(
-      y * Math.cos(epsilon) - z * Math.sin(epsilon),
-      x
-    ) * 180 / Math.PI;
-    if (ra < 0) ra += 360;
-
-    const dec = Math.asin(
-      y * Math.sin(epsilon) + z * Math.cos(epsilon)
-    ) * 180 / Math.PI;
-    const p = altAz(ra / 15, dec, date, lat, lon);
-
-    if (p.alt > 0) {
-      const pos = project(p.alt, p.az);
-      if (!drawing) {
-        ctx.moveTo(pos.x, pos.y);
-        drawing = true;
-      } else {
-        ctx.lineTo(pos.x, pos.y);
-      }
-    } else {
-      drawing = false;
-    }
-  }
-
-  ctx.stroke();
-  ctx.restore();
-}
-
-// 月を描画
-function drawMoon(date, lat, lon) {
-  drawLunarOrbit(date, lat, lon);
-
-  const moon = getMoonEquatorial(date);
-  const p = altAz(moon.ra, moon.dec, date, lat, lon);
-
-  if (p.alt <= 0) return;
-
-  const pos = project(p.alt, p.az);
-
-  ctx.save();
-
-  const glow = ctx.createRadialGradient(
-    pos.x, pos.y, 2,
-    pos.x, pos.y, 17
-  );
-  glow.addColorStop(0, "rgba(215,230,255,0.8)");
-  glow.addColorStop(1, "rgba(160,195,245,0)");
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(pos.x, pos.y, 17, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#e8f1ff";
-  ctx.beginPath();
-  ctx.arc(pos.x, pos.y, 6, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = "#9bb9e8";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(pos.x, pos.y, 8, 0, Math.PI * 2);
+  ctx.arc(C,C,R,0,Math.PI*2);
   ctx.stroke();
 
-  ctx.fillStyle = "#e8f1ff";
-  ctx.font = "bold 13px sans-serif";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText(
-    "月（月齢 " + getMoonAge(date).toFixed(1) + "日）",
-    pos.x + 12,
-    pos.y - 10
-  );
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(110,145,185,0.35)";
 
-  ctx.restore();
-}
-
-// 惑星を描画
-function drawPlanets(date, lat, lon) {
-  calculatePlanetPositions(date, lat, lon).forEach(planet => {
-    if (planet.alt <= 0) return;
-
-    ctx.save();
-
-    ctx.fillStyle = planet.color;
+  // 高度線（30度ごと）
+/*
+  for (let alt=30; alt<=60; alt+=30) {
+    const r = (90-alt)/90*R;
     ctx.beginPath();
-    ctx.arc(planet.pos.x, planet.pos.y, 4, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = "rgba(255,255,255,0.8)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(planet.pos.x, planet.pos.y, 6, 0, Math.PI * 2);
+    ctx.arc(C,C,r,0,Math.PI*2);
     ctx.stroke();
 
-    ctx.font = "bold 13px sans-serif";
+    ctx.fillStyle = "#8ea3c0";
+    ctx.font = "12px sans-serif";
     ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = planet.color;
-    ctx.fillText(planet.name, planet.pos.x + 9, planet.pos.y - 9);
+    ctx.fillText(alt+"°",C+r+4,C);
+  }
+*/
+  // 方位線
+  for (let az=0; az<360; az+=90) {
+    const a = az*Math.PI/180;
+    ctx.beginPath();
+    ctx.moveTo(C,C);
+    ctx.lineTo(
+      C+R*Math.sin(a),
+      C-R*Math.cos(a)
+    );
+    ctx.stroke();
+  }
 
-    ctx.restore();
+  // 方位表示
+  const directions = [
+    ["北",0],["西",90],["南",180],["東",270]
+  ];
+
+  ctx.font = "bold 22px sans-serif";
+  ctx.textAlign = "center";
+
+  directions.forEach(([name,az]) => {
+    const a = az*Math.PI/180;
+    ctx.fillStyle = "#ffcf80";
+    ctx.fillText(
+      name,
+      C+(R+25)*Math.sin(a),
+      C-(R+25)*Math.cos(a)+7
+    );
   });
 }
 
+// 赤経・赤緯の座標線を描画
+// date: 日時
+// lat: 緯度
+// lon: 経度
+function drawEquatorialGrid(date, lat, lon) {
+  const ctx = canvas.getContext("2d");
+
+  ctx.save();
+
+  // 線を描画する共通処理
+  function drawCoordinateLine(getPosition, color, width) {
+    ctx.beginPath();
+
+    let drawing = false;
+
+    // 地平線より下に出た場合は線を途切れさせる
+    for (let i = 0; i <= 180; i++) {
+      const eq = getPosition(i);
+
+      const p = altAz(eq.ra, eq.dec, date, lat, lon);
+
+      if (p.alt > 0) {
+        const pos = project(p.alt, p.az);
+
+        if (!drawing) {
+          ctx.moveTo(pos.x, pos.y);
+          drawing = true;
+        } else {
+          ctx.lineTo(pos.x, pos.y);
+        }
+      } else {
+        drawing = false;
+      }
+    }
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+
+  // 赤経線　0時・6時・12時・18時
+  for (let ra = 0; ra < 24; ra += 6) {
+    drawCoordinateLine(
+      i => ({
+        ra: ra,
+        dec: -90 + i
+      }),
+      "rgba(120,170,210,0.65)",
+      1.2
+    );
+  }
+
+  // 赤緯線 30度刻み
+  for (let dec = -60; dec <= 60; dec += 30) {
+    drawCoordinateLine(
+      i => ({
+        ra: i / 180 * 24,
+        dec: dec
+      }),
+      dec === 0
+        ? "rgba(255,210,130,0.65)"
+        : "rgba(120,170,210,0.45)",
+      dec === 0 ? 1.5 : 1
+    );
+  }
+
+  ctx.restore();
+}
+
+//******************************
+// 太陽の描画
+//******************************
+
 // 太陽と黄道を描画
+// date: 日時
+// lat: 緯度
+// lon: 経度
 function drawSun(date, lat, lon) {
   const ctx = canvas.getContext("2d");
 
@@ -1296,9 +977,7 @@ function drawSun(date, lat, lon) {
 
   ctx.save();
 
-  // -------------------------
-  // 黄道
-  // -------------------------
+  //********** 黄道の描画 **********
 
   ctx.beginPath();
   ctx.strokeStyle = "rgba(255,190,80,0.65)";
@@ -1345,11 +1024,12 @@ function drawSun(date, lat, lon) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // -------------------------
-  // 太陽
-  // -------------------------
+  // 黄道の目盛りを描画
+  drawZodiacScale(date, lat, lon);
 
-  const sun = getSunEquatorial(date);
+  //********** 太陽の描画 **********
+
+  const sun = calculateSunEquatorial(date);
 
   const p = altAz(
     sun.ra,
@@ -1399,85 +1079,12 @@ function drawSun(date, lat, lon) {
   }
 
   ctx.restore();
-
-  drawZodiacScale(date, lat, lon);
 }
 
-// 赤経・赤緯の座標線を描画
-function drawEquatorialGrid(date, lat, lon) {
-  const ctx = canvas.getContext("2d");
-
-  ctx.save();
-
-  // 線を描画する共通処理
-  function drawCoordinateLine(getPosition, color, width) {
-    ctx.beginPath();
-
-    let drawing = false;
-
-    // 地平線より下に出た場合は線を途切れさせる
-    for (let i = 0; i <= 180; i++) {
-      const eq = getPosition(i);
-
-      const p = altAz(eq.ra, eq.dec, date, lat, lon);
-
-      if (p.alt > 0) {
-        const pos = project(p.alt, p.az);
-
-        if (!drawing) {
-          ctx.moveTo(pos.x, pos.y);
-          drawing = true;
-        } else {
-          ctx.lineTo(pos.x, pos.y);
-        }
-      } else {
-        drawing = false;
-      }
-    }
-
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.stroke();
-  }
-
-  // -------------------------
-  // 赤経線
-  // 0時・6時・12時・18時
-  // -------------------------
-
-  for (let ra = 0; ra < 24; ra += 6) {
-    drawCoordinateLine(
-      i => ({
-        ra: ra,
-        dec: -90 + i
-      }),
-      "rgba(120,170,210,0.65)",
-      1.2
-    );
-  }
-
-  // -------------------------
-  // 赤緯線
-  // 30度刻み
-  // -------------------------
-
-  for (let dec = -60; dec <= 60; dec += 30) {
-    drawCoordinateLine(
-      i => ({
-        ra: i / 180 * 24,
-        dec: dec
-      }),
-      dec === 0
-        ? "rgba(255,210,130,0.65)"
-        : "rgba(120,170,210,0.45)",
-      dec === 0 ? 1.5 : 1
-    );
-  }
-
-  ctx.restore();
-}
-
-// 黄道の目盛り
+// 黄道の目盛りを描画
+// date: 日時
+// lat: 緯度
+// lon: 経度
 function drawZodiacScale(date, lat, lon) {
   const epsilon = 23.439 * Math.PI / 180;
 
@@ -1598,6 +1205,448 @@ function drawZodiacScale(date, lat, lon) {
     );
   }
   ctx.restore();
+}
+
+//******************************
+// 月の描画
+//******************************
+
+// 月の赤経・赤緯を計算
+// date: 日時
+function getMoonEquatorial(date) {
+  const d = julianDate(date) - 2451543.5;
+  const sunMeanAnomaly = (356.0470 + 0.9856002585 * d) * Math.PI / 180;
+  const sunPerihelion = (282.9404 + 4.70935e-5 * d) * Math.PI / 180;
+  const sunLongitude = sunMeanAnomaly + sunPerihelion;
+
+  const node = getMoonAscendingNode(date);
+  const inclination = 5.1454 * Math.PI / 180;
+  const perihelion = (318.0634 + 0.1643573223 * d) * Math.PI / 180;
+  const eccentricity = 0.0549;
+  const meanAnomaly = (115.3654 + 13.0649929509 * d) * Math.PI / 180;
+  const eccentricAnomaly = meanAnomaly +
+    eccentricity * Math.sin(meanAnomaly) * (1 + eccentricity * Math.cos(meanAnomaly));
+
+  const xv = Math.cos(eccentricAnomaly) - eccentricity;
+  const yv = Math.sqrt(1 - eccentricity * eccentricity) * Math.sin(eccentricAnomaly);
+  const trueAnomaly = Math.atan2(yv, xv);
+  const radius = Math.hypot(xv, yv);
+  const orbitalLongitude = trueAnomaly + perihelion;
+
+  const xh = radius * (
+    Math.cos(node) * Math.cos(orbitalLongitude) -
+    Math.sin(node) * Math.sin(orbitalLongitude) * Math.cos(inclination)
+  );
+  const yh = radius * (
+    Math.sin(node) * Math.cos(orbitalLongitude) +
+    Math.cos(node) * Math.sin(orbitalLongitude) * Math.cos(inclination)
+  );
+  const zh = radius * Math.sin(orbitalLongitude) * Math.sin(inclination);
+
+  let longitude = Math.atan2(yh, xh);
+  let latitude = Math.atan2(zh, Math.hypot(xh, yh));
+  const meanLongitude = node + perihelion + meanAnomaly;
+  const elongation = meanLongitude - sunLongitude;
+  const argumentOfLatitude = meanLongitude - node;
+
+  longitude += (
+    -1.274 * Math.sin(meanAnomaly - 2 * elongation) +
+    0.658 * Math.sin(2 * elongation) -
+    0.186 * Math.sin(sunMeanAnomaly) -
+    0.059 * Math.sin(2 * meanAnomaly - 2 * elongation) -
+    0.057 * Math.sin(meanAnomaly - 2 * elongation + sunMeanAnomaly) +
+    0.053 * Math.sin(meanAnomaly + 2 * elongation) +
+    0.046 * Math.sin(2 * elongation - sunMeanAnomaly) +
+    0.041 * Math.sin(meanAnomaly - sunMeanAnomaly) -
+    0.035 * Math.sin(elongation) -
+    0.031 * Math.sin(meanAnomaly + sunMeanAnomaly) -
+    0.015 * Math.sin(2 * argumentOfLatitude - 2 * elongation) +
+    0.011 * Math.sin(meanAnomaly - 4 * elongation)
+  ) * Math.PI / 180;
+  latitude += (
+    -0.173 * Math.sin(argumentOfLatitude - 2 * elongation) -
+    0.055 * Math.sin(meanAnomaly - argumentOfLatitude - 2 * elongation) -
+    0.046 * Math.sin(meanAnomaly + argumentOfLatitude - 2 * elongation) +
+    0.033 * Math.sin(argumentOfLatitude + 2 * elongation) +
+    0.017 * Math.sin(2 * meanAnomaly + argumentOfLatitude)
+  ) * Math.PI / 180;
+
+  const JD = julianDate(date);
+  const n = JD - 2451545.0;
+  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
+  const x = Math.cos(longitude) * Math.cos(latitude);
+  const y = Math.sin(longitude) * Math.cos(latitude);
+  const z = Math.sin(latitude);
+
+  let ra = Math.atan2(
+    y * Math.cos(epsilon) - z * Math.sin(epsilon),
+    x
+  ) * 180 / Math.PI;
+  if (ra < 0) ra += 360;
+
+  const dec = Math.asin(
+    y * Math.sin(epsilon) + z * Math.cos(epsilon)
+  ) * 180 / Math.PI;
+
+  return {
+    ra: ra / 15,
+    dec,
+    longitude: (longitude * 180 / Math.PI + 360) % 360
+  };
+}
+
+// 月齢を計算
+// date: 日時
+function getMoonAge(date) {
+  const moon = getMoonEquatorial(date);
+  const sun = calculateSunEquatorial(date);
+  const elongation = (moon.longitude - sun.longitude + 360) % 360;
+  return elongation / 360 * 29.530588853;
+}
+
+// 月の昇交点
+// date: 日時
+function getMoonAscendingNode(date) {
+  const d = julianDate(date) - 2451543.5;
+  return (125.1228 - 0.0529538083 * d) * Math.PI / 180;
+}
+
+// 白道を描画
+// date: 日時
+// lat: 緯度
+// lon: 経度
+function drawLunarOrbit(date, lat, lon) {
+  const JD = julianDate(date);
+  const n = JD - 2451545.0;
+  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
+  const node = getMoonAscendingNode(date);
+  const inclination = 5.1454 * Math.PI / 180;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.strokeStyle = "rgba(220,232,255,0.65)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 4]);
+
+  let drawing = false;
+
+  for (let longitude = 0; longitude <= 360; longitude += 2) {
+    const lambda = longitude * Math.PI / 180;
+    const beta = Math.asin(
+      Math.sin(inclination) * Math.sin(lambda - node)
+    );
+    const x = Math.cos(lambda) * Math.cos(beta);
+    const y = Math.sin(lambda) * Math.cos(beta);
+    const z = Math.sin(beta);
+
+    let ra = Math.atan2(
+      y * Math.cos(epsilon) - z * Math.sin(epsilon),
+      x
+    ) * 180 / Math.PI;
+    if (ra < 0) ra += 360;
+
+    const dec = Math.asin(
+      y * Math.sin(epsilon) + z * Math.cos(epsilon)
+    ) * 180 / Math.PI;
+    const p = altAz(ra / 15, dec, date, lat, lon);
+
+    if (p.alt > 0) {
+      const pos = project(p.alt, p.az);
+      if (!drawing) {
+        ctx.moveTo(pos.x, pos.y);
+        drawing = true;
+      } else {
+        ctx.lineTo(pos.x, pos.y);
+      }
+    } else {
+      drawing = false;
+    }
+  }
+
+  ctx.stroke();
+  ctx.restore();
+}
+
+// 月を描画
+// date: 日時
+// lat: 緯度
+// lon: 経度
+function drawMoon(date, lat, lon) {
+  drawLunarOrbit(date, lat, lon);
+
+  const moon = getMoonEquatorial(date);
+  const p = altAz(moon.ra, moon.dec, date, lat, lon);
+
+  if (p.alt <= 0) return;
+
+  const pos = project(p.alt, p.az);
+
+  ctx.save();
+
+  const glow = ctx.createRadialGradient(
+    pos.x, pos.y, 2,
+    pos.x, pos.y, 17
+  );
+  glow.addColorStop(0, "rgba(215,230,255,0.8)");
+  glow.addColorStop(1, "rgba(160,195,245,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, 17, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#e8f1ff";
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#9bb9e8";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, 8, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = "#e8f1ff";
+  ctx.font = "bold 13px sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(
+    "月（月齢 " + getMoonAge(date).toFixed(1) + "日）",
+    pos.x + 12,
+    pos.y - 10
+  );
+
+  ctx.restore();
+}
+
+//******************************
+// 恒星の描画
+//******************************
+
+// 恒星の描画
+// date: 日時
+// lat: 緯度
+// lon: 経度
+function drawStars(date, lat, lon)
+{
+  // 恒星の位置を計算
+  starPositions = calculateStarPositions(date,lat,lon);
+
+  // 星座線
+  ctx.strokeStyle = "rgba(130,175,220,0.55)";
+  ctx.lineWidth = 1.5;
+
+  CONSTELLATIONS.forEach(con => {
+    const indices = con[1];
+
+    for (let j = 0; j < indices.length - 1; j++) {
+      const p1 = starPositions[indices[j]];
+      const p2 = starPositions[indices[j + 1]];
+
+      if (!p1 || !p2 || p1.alt <= 0 || p2.alt <= 0) {
+        continue;
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(p1.pos.x, p1.pos.y);
+      ctx.lineTo(p2.pos.x, p2.pos.y);
+      ctx.stroke();
+    }
+  });
+
+  // 星座名
+  ctx.font = "15px sans-serif";
+  ctx.fillStyle = "rgba(150,190,230,0.8)";
+  ctx.textAlign = "center";
+
+  const labels = [
+    [0, "おおぐま座"],
+    [7, "こぐま座"],
+    [10,"カシオペヤ座"],
+    [15,"オリオン座"],
+    [22,"おうし座"],
+    [24,"ふたご座"],
+    [26,"しし座"],
+    [29,"おとめ座"],
+    [30,"うしかい座"],
+    [31,"こと座"],
+    [34,"わし座"],
+    [36,"はくちょう座"],
+    [39,"さそり座"],
+    [42,"いて座"],
+    [43,"こいぬ座"],
+    [45,"おおいぬ座"],
+    [51,"ペガサス座"]
+  ];
+
+  labels.forEach(([i,name]) => {
+    const p = starPositions[i];
+    if (p.alt <= 5) return;
+    ctx.fillText(
+      name,
+      p.pos.x,
+      p.pos.y - 15
+    );
+  });
+
+  // 星
+  starPositions.forEach((p,i) => {
+    if (p.alt <= 0) return;
+
+    // 等級に応じた星の大きさ
+    const size = Math.max(1.2,4.5-p.mag*0.8);
+
+    ctx.beginPath();
+    ctx.arc(p.pos.x,p.pos.y,size,0,Math.PI*2);
+    ctx.fillStyle = "#fff3cc";
+    ctx.fill();
+
+    // 明るい星には名前を表示
+    if (p.mag <= 1.5) {
+      ctx.font = "12px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#dce7ff";
+      ctx.fillText(
+        p.name,
+        p.pos.x+size+4,
+        p.pos.y+4
+      );
+    }
+  });
+}
+
+// 恒星の位置を計算
+// date: 日時
+// lat: 緯度
+// lon: 経度
+function calculateStarPositions(date, lat, lon) {
+  return STARS.map(s => {
+    const p = altAz(s[1],s[2],date,lat,lon);
+    return {
+      name:s[0],
+      mag:s[3],
+      alt:p.alt,
+      az:p.az,
+      pos:project(p.alt,p.az)
+    };
+  });
+}
+
+//******************************
+// 惑星の描画
+//******************************
+
+// 日心位置の計算
+// orbit: 惑星の軌道
+// days: 1999年12月31日 00:00（UTC）を起点（0日）とした日数
+function calculateHeliocentricPosition(orbit, days) {
+  const toRadians = Math.PI / 180;
+  const node = (orbit.node + orbit.nodeRate * days) * toRadians;
+  const inclination =
+    (orbit.inclination + orbit.inclinationRate * days) * toRadians;
+  const perihelion =
+    (orbit.perihelion + orbit.perihelionRate * days) * toRadians;
+  const eccentricity =
+    orbit.eccentricity + orbit.eccentricityRate * days;
+  const meanAnomaly = (
+    (orbit.meanAnomaly + orbit.meanAnomalyRate * days) % 360 + 360
+  ) % 360 * toRadians;
+  const eccentricAnomaly = meanAnomaly +
+    eccentricity * Math.sin(meanAnomaly) *
+    (1 + eccentricity * Math.cos(meanAnomaly));
+  const x = orbit.semiMajorAxis *
+    (Math.cos(eccentricAnomaly) - eccentricity);
+  const y = orbit.semiMajorAxis *
+    Math.sqrt(1 - eccentricity * eccentricity) *
+    Math.sin(eccentricAnomaly);
+  const trueAnomaly = Math.atan2(y, x);
+  const radius = Math.hypot(x, y);
+  const orbitalLongitude = trueAnomaly + perihelion;
+
+  return {
+    x: radius * (
+      Math.cos(node) * Math.cos(orbitalLongitude) -
+      Math.sin(node) * Math.sin(orbitalLongitude) * Math.cos(inclination)
+    ),
+    y: radius * (
+      Math.sin(node) * Math.cos(orbitalLongitude) +
+      Math.cos(node) * Math.sin(orbitalLongitude) * Math.cos(inclination)
+    ),
+    z: radius * Math.sin(orbitalLongitude) * Math.sin(inclination)
+  };
+}
+
+// 惑星の位置を計算
+// date: 日時
+// lat: 緯度
+// lon: 経度
+function calculatePlanetPositions(date, lat, lon) {
+  const days = julianDate(date) - 2451543.5;
+  const sunVector = calculateHeliocentricPosition(EARTH_ORBIT, days);
+  const earth = {
+    x: -sunVector.x,
+    y: -sunVector.y,
+    z: -sunVector.z
+  };
+  const JD = julianDate(date);
+  const n = JD - 2451545.0;
+  const epsilon = (23.439 - 0.0000004 * n) * Math.PI / 180;
+
+  return PLANET_ORBITS.map(planet => {
+    const heliocentric = calculateHeliocentricPosition(planet, days);
+    const x = heliocentric.x - earth.x;
+    const y = heliocentric.y - earth.y;
+    const z = heliocentric.z - earth.z;
+    const distance = Math.hypot(x, y, z);
+
+    let ra = Math.atan2(
+      y * Math.cos(epsilon) - z * Math.sin(epsilon),
+      x
+    ) * 180 / Math.PI;
+    if (ra < 0) ra += 360;
+
+    const dec = Math.asin(
+      (y * Math.sin(epsilon) + z * Math.cos(epsilon)) / distance
+    ) * 180 / Math.PI;
+    const horizontal = altAz(ra / 15, dec, date, lat, lon);
+
+    return {
+      name: planet.name,
+      color: planet.color,
+      alt: horizontal.alt,
+      pos: project(horizontal.alt, horizontal.az)
+    };
+  });
+}
+
+// 惑星を描画
+// date: 日時
+// lat: 緯度
+// lon: 経度
+function drawPlanets(date, lat, lon) {
+  calculatePlanetPositions(date, lat, lon).forEach(planet => {
+    if (planet.alt <= 0) return;
+
+    ctx.save();
+
+    ctx.fillStyle = planet.color;
+    ctx.beginPath();
+    ctx.arc(planet.pos.x, planet.pos.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(255,255,255,0.8)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(planet.pos.x, planet.pos.y, 6, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = planet.color;
+    ctx.fillText(planet.name, planet.pos.x + 9, planet.pos.y - 9);
+
+    ctx.restore();
+  });
 }
 
 //******************************
