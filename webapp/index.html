@@ -68,6 +68,14 @@ button:hover { background: #3b5275; }
   padding: 10px;
   color: #ffd98b;
 }
+select {
+  background: #263750;
+  border: 1px solid #50627e;
+  color: white;
+  padding: 8px;
+  border-radius: 5px;
+  font-size: 14px;
+}
 </style>
 </head>
 <body>
@@ -91,6 +99,13 @@ button:hover { background: #3b5275; }
   <div class="field">
     <label>経度（度）</label>
     <input type="number" id="lon" value="135.7" step="0.1">
+  </div>
+  <div class="field">
+    <label>表示形式</label>
+    <select id="projection">
+      <option value="horizon">天頂中心・地平線外周</option>
+      <option value="polar">北極中心・星座早見盤</option>
+    </select>
   </div>
 </div>
 
@@ -305,6 +320,9 @@ const $ = id => document.getElementById(id);
 // 回転ベゼル(日付・時刻)のドラッグ用変数
 let bezelDrag = null;
 
+// 投影モード "horizon" or "polar"
+let projectionMode = "horizon";
+
 //******************************
 // 天文計算の汎用関数
 //******************************
@@ -365,10 +383,32 @@ function altAz(ra, dec, date, lat, lon) {
   };
 }
 
+// 天空の半球上の点を平面の円形上の点に投影 (北極星中心)
+// alt: 高度, az: 方位
+// return: {x: x座標, y:y座標}
+function projectPolar(ra, dec, date, lon) {
+  const lst = (gmst(date) + lon + 360) % 360;
+  const angle = (lst - ra * 15) * Math.PI / 180;
+  const r = (90 - dec) / 150 * R;
+
+  return {
+    x: C + r * Math.sin(angle),
+    y: C + r * Math.cos(angle)
+  };
+}
+
 // 天空の半球上の点を平面の円形上の点に投影
 // alt: 高度, az: 方位
 // return: {x: x座標, y:y座標}
-function project(alt, az) {
+function project(alt, az, ra, dec, date, lon) {
+  if (projectionMode === "polar" &&
+      Number.isFinite(ra) &&
+      Number.isFinite(dec) &&
+      date &&
+      Number.isFinite(lon)) {
+    return projectPolar(ra, dec, date, lon);
+  }
+
   const a = az * Math.PI / 180;
   const r = (90-alt)/90 * R;
 
@@ -439,6 +479,7 @@ function draw() {
   const date = new Date($("datetime").value);
   const lat = Number($("lat").value);
   const lon = Number($("lon").value);
+  projectionMode = $("projection").value;
 
   if (isNaN(date.getTime()) ||
       !Number.isFinite(lat) ||
@@ -457,11 +498,15 @@ function draw() {
   // 日付・時刻目盛り
   drawBezelScales(date);
 
-  // 地平線・高度・方位の座標線
-  drawHorizontalGrid();
+  if (projectionMode === "polar") {
+    drawPolarGrid(date, lat, lon);
+  } else {
+    // 地平線・高度・方位の座標線
+    drawHorizontalGrid();
 
-  // 赤経・赤緯の座標線
-  drawEquatorialGrid(date, lat, lon);
+    // 赤経・赤緯の座標線
+    drawEquatorialGrid(date, lat, lon);
+  }
 
   // 太陽と黄道
   drawSun(date, lat, lon);
@@ -484,6 +529,104 @@ function draw() {
 // 目盛り・座標線などの描画
 //******************************
 
+// 北極中心表示で地平線の赤経・赤緯を取得
+// az: 方位, lat: 緯度, date: 日時, lon: 経度
+function horizonEquatorialPoint(az, lat, date, lon) {
+  const azRadians = az * Math.PI / 180;
+  const latRadians = lat * Math.PI / 180;
+  const dec = Math.asin(
+    Math.max(-1, Math.min(1, -Math.cos(latRadians) * Math.cos(azRadians)))
+  );
+
+  const cosDec = Math.cos(dec);
+  if (cosDec < 1e-6) return null;
+
+  const sinH = -Math.sin(azRadians) * Math.cos(0) / cosDec;
+  const cosH =
+    (-Math.sin(latRadians) * Math.sin(dec)) /
+    (Math.cos(latRadians) * cosDec);
+  const hourAngle = Math.atan2(sinH, cosH);
+  const lst = (gmst(date) + lon + 360) % 360;
+  const raDegrees = (lst - hourAngle * 180 / Math.PI + 360) % 360;
+
+  return {
+    ra: raDegrees / 15,
+    dec: dec * 180 / Math.PI
+  };
+}
+
+// 地平線窓のパスを作成
+// date: 日時
+// lat: 緯度
+// lon: 経度
+function traceHorizonWindow(date, lat, lon) {
+  ctx.beginPath();
+  let drawing = false;
+
+  // 方位0～360度を3度ずつ
+  for (let az = 0; az <= 360; az += 3) {
+    // 地平線上の点の赤経・赤緯を取得
+    const eq = horizonEquatorialPoint(az, lat, date, lon);
+    if (!eq) continue;
+
+    // 赤経・赤緯の極座標平面に投影
+    const pos = projectPolar(eq.ra, eq.dec, date, lon);
+    // パスを作成
+    if (!drawing) {
+      ctx.moveTo(pos.x, pos.y);
+      drawing = true;
+    } else {
+      ctx.lineTo(pos.x, pos.y);
+    }
+  }
+  ctx.closePath();
+}
+
+// 北極中心の座標線を描画
+// date: 日時
+// lat: 緯度
+// lon: 経度
+function drawPolarGrid(date, lat, lon) {
+  ctx.save();
+  //traceHorizonWindow(date, lat, lon);
+  //ctx.clip();
+
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(120,170,210,0.45)";
+
+  // 赤緯の線 (30度刻み)
+  for (let dec = -60; dec <= 60; dec += 30) {
+    const r = (90 - dec) / 150 * R;
+    ctx.beginPath();
+    ctx.arc(C, C, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // 赤経の線 (2時刻み)
+  const lst = (gmst(date) + lon + 360) % 360;
+  for (let ra = 0; ra < 24; ra += 2) {
+    const raDegrees = ra * 15;
+    const angle = (lst - raDegrees) * Math.PI / 180;
+
+    ctx.beginPath();
+    ctx.moveTo(C, C);
+    ctx.lineTo(
+      C + R * Math.sin(angle),
+      C + R * Math.cos(angle)
+    );
+    ctx.stroke();
+  }
+
+  ctx.restore();
+
+  // 地平線
+  ctx.save();
+  traceHorizonWindow(date, lat, lon);
+  ctx.strokeStyle = "#7386a3";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
 // 太陽が地平線上にある場合、星図の円内だけ空を明るくする描画
 // date: 日時
 // lat: 緯度
@@ -501,7 +644,11 @@ function drawDaylight(date, lat, lon) {
 
   ctx.save();
   ctx.beginPath();
-  ctx.arc(C, C, R, 0, Math.PI * 2);
+  if (projectionMode === "polar") {
+    traceHorizonWindow(date, lat, lon);
+  } else {
+    ctx.arc(C, C, R, 0, Math.PI * 2);
+  }
   ctx.clip();
   ctx.fillStyle = `rgba(${red},${green},${blue},${opacity})`;
   ctx.fillRect(C - R, C - R, R * 2, R * 2);
@@ -739,7 +886,7 @@ function drawEquatorialGrid(date, lat, lon) {
       const p = altAz(eq.ra, eq.dec, date, lat, lon);
 
       if (p.alt > 0) {
-        const pos = project(p.alt, p.az);
+        const pos = project(p.alt, p.az, eq.ra, eq.dec, date, lon);
 
         if (!drawing) {
           ctx.moveTo(pos.x, pos.y);
@@ -810,7 +957,7 @@ function drawSun(date, lat, lon) {
 
   // 地平線より上にある場合だけ表示
   if (p.alt > 0) {
-    const pos = project(p.alt, p.az);
+    const pos = project(p.alt, p.az, sun.ra, sun.dec, date, lon);
 
     // 太陽の光彩
     const gradient = ctx.createRadialGradient(
@@ -890,7 +1037,7 @@ function drawEcliptic(date, lat, lon) {
     const p = altAz(ra, dec, date, lat, lon);
 
     if (p.alt > 0) {
-      const pos = project(p.alt, p.az);
+      const pos = project(p.alt, p.az, ra, dec, date, lon);
 
       if (!drawing) {
         ctx.moveTo(pos.x, pos.y);
@@ -952,7 +1099,7 @@ function drawEclipticScale(date, lat, lon) {
 
     if (pos.alt <= 0) continue;
 
-    const p = project(pos.alt, pos.az);
+    const p = project(pos.alt, pos.az, raHours, dec, date, lon);
     const a = Math.atan2(p.y - C, p.x - C);
 
     // 黄道上の目盛り線
@@ -976,7 +1123,7 @@ function drawEclipticScale(date, lat, lon) {
       const raHours = (ra + 360) % 360 / 15;
       const pos = altAz(raHours, dec, date, lat, lon);
 
-      return project(pos.alt, pos.az);
+      return project(pos.alt, pos.az, raHours, dec, date, lon);
     }
 
     const p1 = getEclipticPoint(lambda - delta);
@@ -1023,7 +1170,7 @@ function drawEclipticScale(date, lat, lon) {
 
     if (pos.alt <= 0) continue;
 
-    const p = project(pos.alt, pos.az);
+    const p = project(pos.alt, pos.az, raHours, dec, date, lon);
     const a = Math.atan2(p.y - C, p.x - C);
     const labelR = Math.hypot(p.x - C, p.y - C) + 28;
 
@@ -1158,7 +1305,7 @@ function drawMoon(date, lat, lon) {
 
   if (p.alt <= 0) return;
 
-  const pos = project(p.alt, p.az);
+  const pos = project(p.alt, p.az, moon.ra, moon.dec, date, lon);
 
   ctx.save();
 
@@ -1238,7 +1385,7 @@ function drawLunarOrbit(date, lat, lon) {
     const p = altAz(ra / 15, dec, date, lat, lon);
 
     if (p.alt > 0) {
-      const pos = project(p.alt, p.az);
+      const pos = project(p.alt, p.az, ra / 15, dec, date, lon);
       if (!drawing) {
         ctx.moveTo(pos.x, pos.y);
         drawing = true;
@@ -1347,7 +1494,7 @@ function getStarPositions(date, lat, lon) {
       mag:s[3],
       alt:p.alt,
       az:p.az,
-      pos:project(p.alt,p.az)
+      pos:project(p.alt,p.az,s[1],s[2],date,lon)
     };
   });
 }
@@ -1426,7 +1573,7 @@ function planetPositions(date, lat, lon) {
       name: planet.name,
       color: planet.color,
       alt: horizontal.alt,
-      pos: project(horizontal.alt, horizontal.az)
+      pos: project(horizontal.alt, horizontal.az, ra / 15, dec, date, lon)
     };
   });
 }
@@ -1655,6 +1802,9 @@ function setNow() {
 .forEach(id => {
   $(id).addEventListener("change",draw);
 });
+
+// 投影モード
+$("projection").addEventListener("change",draw);
 
 // 現在時刻ボタン
 $("now").onclick = () => {
