@@ -83,10 +83,6 @@ select {
 
 <canvas id="sky" width="800" height="800"></canvas>
 
-<div class="info" id="info">
-  星をクリックすると星の名前を表示します。
-</div>
-
 <div class="controls">
   <div class="field">
     <label>観測日時</label>
@@ -117,6 +113,10 @@ select {
   <button id="next-day">+1日</button>
   <button id="prev-10-days">-10日</button>
   <button id="next-10-days">+10日</button>
+</div>
+
+<div class="info" id="info">
+  星をクリックすると星の名前を表示します。
 </div>
 
 </main>
@@ -529,9 +529,7 @@ function draw() {
   // 惑星
   drawPlanets(date, lat, lon);
 
-  $("info").textContent =
-    date.toLocaleString("ja-JP") +
-    "　観測地点：" + lat + "°, " + lon + "°";
+  $("info").textContent = ""; // date.toLocaleString("ja-JP") + "　観測地点：" + lat + "°, " + lon + "°";
 }
 
 //******************************
@@ -722,7 +720,7 @@ function drawPolarCardinalAxes(date, lat, lon) {
     const point = horizontalEquatorialPoint(0, azimuth, lat, lon, date);
     const pos = projectPolar(point.ra, point.dec, date, lon);
     const distance = Math.hypot(pos.x - C, pos.y - C);
-    const scale = distance > 0 ? (distance + 22) / distance : 1;
+    const scale = distance > 0 ? (distance + 15) / distance : 1;
     ctx.fillText(
       name,
       C + (pos.x - C) * scale,
@@ -971,8 +969,8 @@ function drawHorizontalGrid() {
     ctx.fillStyle = "#ffcf80";
     ctx.fillText(
       name,
-      C+(R+25)*Math.sin(a),
-      C-(R+25)*Math.cos(a)+7
+      C+(R+15)*Math.sin(a),
+      C-(R+15)*Math.cos(a)+7
     );
   });
 }
