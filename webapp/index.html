@@ -103,16 +103,20 @@ select {
   <div class="field">
     <label>表示形式</label>
     <select id="projection">
-      <option value="horizon">天頂中心・地平線外周</option>
-      <option value="polar">北極中心・星座早見盤</option>
+      <option value="horizontal">地平座標</option>
+      <option value="equatorial">赤道座標</option>
     </select>
   </div>
 </div>
 
 <div class="controls">
   <button id="now">現在時刻</button>
-  <button id="prev">1時間戻る</button>
-  <button id="next">1時間進む</button>
+  <button id="prev">-1時間</button>
+  <button id="next">+1時間</button>
+  <button id="prev-day">-1日</button>
+  <button id="next-day">+1日</button>
+  <button id="prev-10-days">-10日</button>
+  <button id="next-10-days">+10日</button>
 </div>
 
 </main>
@@ -322,8 +326,8 @@ const $ = id => document.getElementById(id);
 // 回転ベゼル(日付・時刻)のドラッグ用変数
 let bezelDrag = null;
 
-// 投影モード "horizon" or "polar"
-let projectionMode = "horizon";
+// 投影モード "horizontal" or "equatorial"
+let projectionMode = "horizontal";
 
 //******************************
 // 天文計算の汎用関数
@@ -403,7 +407,7 @@ function projectPolar(ra, dec, date, lon) {
 // alt: 高度, az: 方位
 // return: {x: x座標, y:y座標}
 function project(alt, az, ra, dec, date, lon) {
-  if (projectionMode === "polar" &&
+  if (projectionMode === "equatorial" &&
       Number.isFinite(ra) &&
       Number.isFinite(dec) &&
       date &&
@@ -500,7 +504,7 @@ function draw() {
   // 日付・時刻目盛り
   drawBezelScales(date);
 
-  if (projectionMode === "polar") {
+  if (projectionMode === "equatorial") {
     drawPolarGrid(date, lat, lon);
   } else {
     // 地平線・高度・方位の座標線
@@ -550,6 +554,36 @@ function horizonEquatorialPoint(az, lat, date, lon) {
   const hourAngle = Math.atan2(sinH, cosH);
   const lst = (gmst(date) + lon + 360) % 360;
   const raDegrees = (lst - hourAngle * 180 / Math.PI + 360) % 360;
+
+  return {
+    ra: raDegrees / 15,
+    dec: dec * 180 / Math.PI
+  };
+}
+
+// 高度・方位から赤経・赤緯へ変換
+// alt: 高度
+// az: 方位角
+// lat: 緯度
+// lon: 経度
+// date: 日時
+// return: {ra: 赤経, dec: 赤緯}
+function horizontalEquatorialPoint(alt, az, lat, lon, date) {
+  const altRadians = alt * Math.PI / 180;
+  const azRadians = az * Math.PI / 180;
+  const latRadians = lat * Math.PI / 180;
+  const sinDec =
+    Math.sin(latRadians) * Math.sin(altRadians) +
+    Math.cos(latRadians) * Math.cos(altRadians) * Math.cos(azRadians);
+  const dec = Math.asin(Math.max(-1, Math.min(1, sinDec)));
+  const hourAngle = Math.atan2(
+    -Math.cos(altRadians) * Math.sin(azRadians),
+    Math.sin(altRadians) * Math.cos(latRadians) -
+      Math.cos(altRadians) * Math.sin(latRadians) * Math.cos(azRadians)
+  );
+  const lst = (gmst(date) + lon + 360) % 360;
+  const raDegrees =
+    ((lst - hourAngle * 180 / Math.PI) % 360 + 360) % 360;
 
   return {
     ra: raDegrees / 15,
@@ -627,6 +661,69 @@ function drawPolarGrid(date, lat, lon) {
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.restore();
+
+  drawPolarCardinalAxes(date, lat, lon);
+}
+
+// 赤道座標上に南北線・東西線と方位を描画
+// date: 日時
+// lat: 緯度
+// lon: 経度
+function drawPolarCardinalAxes(date, lat, lon) {
+  ctx.save();
+
+  function drawVerticalCircle(firstAzimuth, secondAzimuth) {
+    ctx.beginPath();
+    for (let alt = 0; alt <= 90; alt++) {
+      const point = horizontalEquatorialPoint(
+        alt, firstAzimuth, lat, lon, date
+      );
+      const pos = projectPolar(point.ra, point.dec, date, lon);
+      if (alt === 0) {
+        ctx.moveTo(pos.x, pos.y);
+      } else {
+        ctx.lineTo(pos.x, pos.y);
+      }
+    }
+
+    for (let alt = 89; alt >= 0; alt--) {
+      const point = horizontalEquatorialPoint(
+        alt, secondAzimuth, lat, lon, date
+      );
+      const pos = projectPolar(point.ra, point.dec, date, lon);
+      ctx.lineTo(pos.x, pos.y);
+    }
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "rgba(255,207,128,0.8)";
+  ctx.lineWidth = 2;
+  drawVerticalCircle(0, 180);
+  drawVerticalCircle(90, 270);
+
+  ctx.fillStyle = "#ffcf80";
+  ctx.font = "bold 22px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  [
+    ["北", 0],
+    ["東", 90],
+    ["南", 180],
+    ["西", 270]
+  ].forEach(([name, azimuth]) => {
+    const point = horizontalEquatorialPoint(0, azimuth, lat, lon, date);
+    const pos = projectPolar(point.ra, point.dec, date, lon);
+    const distance = Math.hypot(pos.x - C, pos.y - C);
+    const scale = distance > 0 ? (distance + 22) / distance : 1;
+    ctx.fillText(
+      name,
+      C + (pos.x - C) * scale,
+      C + (pos.y - C) * scale
+    );
+  });
+
+  ctx.restore();
 }
 
 // 太陽が地平線上にある場合、星図の円内だけ空を明るくする描画
@@ -646,7 +743,7 @@ function drawDaylight(date, lat, lon) {
 
   ctx.save();
   ctx.beginPath();
-  if (projectionMode === "polar") {
+  if (projectionMode === "equatorial") {
     traceHorizonWindow(date, lat, lon);
   } else {
     ctx.arc(C, C, R, 0, Math.PI * 2);
@@ -771,8 +868,16 @@ function drawBezelScales(date) {
     );
     ctx.stroke();
 
-    // 2時間ごとの時刻表示 (0, 6, 12, 18時は東西南北と重なるので非表示)
-    if(major && (h%6!==0)) {
+    // 2時間ごとの時刻表示
+    if(major) {
+      if (projectionMode === "horizontal"){
+        // 地平座標表示のとき、0, 6, 12, 18時は東西南北と重なるので非表示
+        if (h%6===0) continue;
+      } else {
+        // 赤道座標表示のとき、12時は南と重なるので非表示
+        if (h===12) continue;
+      }
+
       const r = R2-21;
 
       ctx.fillStyle = "#e2eaf5";
@@ -1836,6 +1941,24 @@ $("next").onclick = () => {
     String(d.getMinutes()).padStart(2,"0");
   draw();
 };
+
+// 日単位で日時を変更するボタン
+function shiftDateByDays(days) {
+  const d = new Date($("datetime").value);
+  d.setDate(d.getDate()+days);
+  $("datetime").value =
+    d.getFullYear()+"-"+
+    String(d.getMonth()+1).padStart(2,"0")+"-"+
+    String(d.getDate()).padStart(2,"0")+"T"+
+    String(d.getHours()).padStart(2,"0")+":"+
+    String(d.getMinutes()).padStart(2,"0");
+  draw();
+}
+
+$("prev-day").onclick = () => shiftDateByDays(-1);
+$("next-day").onclick = () => shiftDateByDays(1);
+$("prev-10-days").onclick = () => shiftDateByDays(-10);
+$("next-10-days").onclick = () => shiftDateByDays(10);
 
 //******************************
 // 初期化
