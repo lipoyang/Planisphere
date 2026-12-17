@@ -90,11 +90,11 @@ select {
   </div>
   <div class="field">
     <label>緯度（度）</label>
-    <input type="number" id="lat" value="34.6" step="0.1">
+    <input type="number" id="lat" value="35" min="0" max="90" step="1">
   </div>
   <div class="field">
     <label>経度（度）</label>
-    <input type="number" id="lon" value="135.7" step="0.1">
+    <input type="number" id="lon" value="135" min="-180" max="180" step="1">
   </div>
   <div class="field">
     <label>表示形式</label>
@@ -484,9 +484,27 @@ function draw() {
 
   // 日時, 緯度, 経度の取得
   const date = new Date($("datetime").value);
-  const lat = Number($("lat").value);
-  const lon = Number($("lon").value);
+  let lat = Number($("lat").value);
+  let lon = Number($("lon").value);
   projectionMode = $("projection").value;
+
+  // 値のチェック
+  if (lat < 0) {
+    lat = 0;
+    $("lat").value = "0";
+  }
+  if (lat > 90) {
+    lat = 90;
+    $("lat").value = "90";
+  }
+  if (lon < -180) {
+    lon = -180;
+    $("lon").value = "-180";
+  }
+  if (lon > 180) {
+    lon = 180;
+    $("lon").value = "180";
+  }
 
   if (isNaN(date.getTime()) ||
       !Number.isFinite(lat) ||
@@ -505,13 +523,13 @@ function draw() {
   drawDaylight(date, lat, lon);
 
   // 日付・時刻目盛り
-  drawBezelScales(date);
+  drawBezelScales(date, lat);
 
   if (projectionMode === "equatorial") {
     drawPolarGrid(date, lat, lon);
   } else {
     // 地平線・高度・方位の座標線
-    drawHorizontalGrid();
+    drawHorizontalGrid(lat);
 
     // 赤経・赤緯の座標線
     drawEquatorialGrid(date, lat, lon);
@@ -629,20 +647,20 @@ function drawPolarGrid(date, lat, lon) {
   //ctx.clip();
 
   ctx.lineWidth = 1;
-  ctx.strokeStyle = "rgba(120,170,210,0.45)";
 
   // 赤緯の線 (30度刻み)
   for (let dec = -60; dec <= 60; dec += 30) {
     if (dec <= polarMinDeclination) continue;
+    ctx.strokeStyle = (dec === 0)
+        ? "rgba(198,40,40,0.65)" // 赤道
+        : "rgba(120,170,210,0.45)";
     const r = (90 - dec) / (90 - polarMinDeclination) * R;
     ctx.beginPath();
     ctx.arc(C, C, r, 0, Math.PI * 2);
     ctx.stroke();
   }
-  //ctx.beginPath();
-  //ctx.arc(C, C, R, 0, Math.PI * 2);
-  //ctx.stroke();
   // 赤経の線 (2時刻み)
+  ctx.strokeStyle = "rgba(120,170,210,0.45)";
   const lst = (gmst(date) + lon + 360) % 360;
   for (let ra = 0; ra < 24; ra += 2) {
     const raDegrees = ra * 15;
@@ -667,7 +685,10 @@ function drawPolarGrid(date, lat, lon) {
   ctx.stroke();
   ctx.restore();
 
-  drawPolarCardinalAxes(date, lat, lon);
+  // 赤道座標上に南北線・東西線と方位を描画
+  if(lat < 90){ // 北極点では非表示
+    drawPolarCardinalAxes(date, lat, lon);
+  }
 }
 
 // 赤道座標上に南北線・東西線と方位を描画
@@ -702,7 +723,7 @@ function drawPolarCardinalAxes(date, lat, lon) {
   }
 
   ctx.strokeStyle = "rgba(255,207,128,0.8)";
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1;
   drawVerticalCircle(0, 180);
   drawVerticalCircle(90, 270);
 
@@ -761,7 +782,7 @@ function drawDaylight(date, lat, lon) {
 
 // 月日・時刻の目盛りの描画
 // date: 日時
-function drawBezelScales(date) {
+function drawBezelScales(date, lat) {
 
   const yearStart = new Date(date.getFullYear(), 0, 1);
   const nextYear = new Date(date.getFullYear()+1, 0, 1);
@@ -875,12 +896,14 @@ function drawBezelScales(date) {
 
     // 2時間ごとの時刻表示
     if(major) {
-      if (projectionMode === "horizontal"){
-        // 地平座標表示のとき、0, 6, 12, 18時は東西南北と重なるので非表示
-        if (h%6===0) continue;
-      } else {
-        // 赤道座標表示のとき、12時は南と重なるので非表示
-        if (h===12) continue;
+      if(lat < 90){ // 北極点以外の場合 (北極点では方位が非表示なので考慮しない)
+        if (projectionMode === "horizontal"){
+          // 地平座標表示のとき、0, 6, 12, 18時は東西南北と重なるので非表示
+          if (h%6===0) continue;
+        } else {
+          // 赤道座標表示のとき、12時は南と重なるので非表示
+          if (h===12) continue;
+        }
       }
 
       const r = R2-21;
@@ -918,7 +941,7 @@ function drawBezelScales(date) {
 }
 
 // 地平線・高度・方位の座標線の描画
-function drawHorizontalGrid() {
+function drawHorizontalGrid(lat) {
 
  // 円形の地平線
   ctx.strokeStyle = "#7386a3";
@@ -930,20 +953,6 @@ function drawHorizontalGrid() {
   ctx.lineWidth = 1;
   ctx.strokeStyle = "rgba(110,145,185,0.35)";
 
-  // 高度線（30度ごと）
-/*
-  for (let alt=30; alt<=60; alt+=30) {
-    const r = (90-alt)/90*R;
-    ctx.beginPath();
-    ctx.arc(C,C,r,0,Math.PI*2);
-    ctx.stroke();
-
-    ctx.fillStyle = "#8ea3c0";
-    ctx.font = "12px sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(alt+"°",C+r+4,C);
-  }
-*/
   // 方位線
   for (let az=0; az<360; az+=90) {
     const a = az*Math.PI/180;
@@ -957,22 +966,24 @@ function drawHorizontalGrid() {
   }
 
   // 方位表示
-  const directions = [
-    ["北",0],["西",90],["南",180],["東",270]
-  ];
+  if(lat < 90){ // 北極点では非表示
+    const directions = [
+      ["北",0],["西",90],["南",180],["東",270]
+    ];
 
-  ctx.font = "bold 22px sans-serif";
-  ctx.textAlign = "center";
+    ctx.font = "bold 22px sans-serif";
+    ctx.textAlign = "center";
 
-  directions.forEach(([name,az]) => {
-    const a = az*Math.PI/180;
-    ctx.fillStyle = "#ffcf80";
-    ctx.fillText(
-      name,
-      C+(R+15)*Math.sin(a),
-      C-(R+15)*Math.cos(a)+7
-    );
-  });
+    directions.forEach(([name,az]) => {
+      const a = az*Math.PI/180;
+      ctx.fillStyle = "#ffcf80";
+      ctx.fillText(
+        name,
+        C+(R+15)*Math.sin(a),
+        C-(R+15)*Math.cos(a)+7
+      );
+    });
+  }
 }
 
 // 赤経・赤緯の座標線を描画
@@ -1036,7 +1047,7 @@ function drawEquatorialGrid(date, lat, lon) {
         dec: dec
       }),
       dec === 0
-        ? "rgba(255,210,130,0.65)"
+        ? "rgba(198,40,40,0.65)" // 赤道
         : "rgba(120,170,210,0.45)",
       dec === 0 ? 1.5 : 1
     );
