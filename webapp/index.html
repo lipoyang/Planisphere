@@ -390,10 +390,25 @@ function altAz(ra, dec, date, lat, lon) {
   };
 }
 
-// 天空の半球上の点を平面の円形上の点に投影 (北極星中心)
-// alt: 高度, az: 方位
+// 第一赤道座標から平面への投影
+// h: 時角, dec: 赤緯
 // return: {x: x座標, y:y座標}
-function projectPolar(ra, dec, date, lon) {
+function project1stEquatorial(h, dec) {
+  const angle = (- h * 15) * Math.PI / 180;
+  const r = (90 - dec) / (90 - polarMinDeclination) * R;
+
+  return {
+    x: C + r * Math.sin(angle),
+    y: C + r * Math.cos(angle)
+  };
+}
+
+// (第二)赤道座標から平面への投影
+// ra: 赤経, dec: 赤緯
+// date: 日時
+// lon: 経度
+// return: {x: x座標, y:y座標}
+function projectEquatorial(ra, dec, date, lon) {
   const lst = (gmst(date) + lon + 360) % 360;
   const angle = (lst - ra * 15) * Math.PI / 180;
   const r = (90 - dec) / (90 - polarMinDeclination) * R;
@@ -404,7 +419,7 @@ function projectPolar(ra, dec, date, lon) {
   };
 }
 
-// 天空の半球上の点を平面の円形上の点に投影
+// 赤道座標から平面への投影
 // alt: 高度, az: 方位
 // return: {x: x座標, y:y座標}
 function project(alt, az, ra, dec, date, lon) {
@@ -413,7 +428,7 @@ function project(alt, az, ra, dec, date, lon) {
       Number.isFinite(dec) &&
       date &&
       Number.isFinite(lon)) {
-    return projectPolar(ra, dec, date, lon);
+    return projectEquatorial(ra, dec, date, lon);
   }
 
   const a = az * Math.PI / 180;
@@ -569,7 +584,7 @@ function drawDaylight(date, lat, lon) {
   ctx.save();
   ctx.beginPath();
   if (projectionMode === "equatorial") {
-    traceHorizonWindow(date, lat, lon);
+    traceHorizonWindow(lat);
   } else {
     ctx.arc(C, C, R, 0, Math.PI * 2);
   }
@@ -579,9 +594,11 @@ function drawDaylight(date, lat, lon) {
   ctx.restore();
 }
 
-// 北極中心表示で地平線の赤経・赤緯を取得
-// az: 方位, lat: 緯度, date: 日時, lon: 経度
-function horizonEquatorialPoint(az, lat, date, lon) {
+// 地平線上の点の第一赤道座標を計算
+// az: 方位
+// lat: 緯度
+// return: {h: 時角, dec: 赤緯}
+function horizonEquatorialPoint(az, lat){
   const azRadians = az * Math.PI / 180;
   const latRadians = lat * Math.PI / 180;
   const dec = Math.asin(
@@ -596,31 +613,28 @@ function horizonEquatorialPoint(az, lat, date, lon) {
     (-Math.sin(latRadians) * Math.sin(dec)) /
     (Math.cos(latRadians) * cosDec);
   const hourAngle = Math.atan2(sinH, cosH);
-  const lst = (gmst(date) + lon + 360) % 360;
-  const raDegrees = (lst - hourAngle * 180 / Math.PI + 360) % 360;
+  const hDegrees = ( - hourAngle * 180 / Math.PI + 360) % 360;
 
   return {
-    ra: raDegrees / 15,
+    h: hDegrees / 15,
     dec: dec * 180 / Math.PI
   };
 }
 
 // 地平線窓のパスを作成
-// date: 日時
 // lat: 緯度
-// lon: 経度
-function traceHorizonWindow(date, lat, lon) {
+function traceHorizonWindow(lat) {
   ctx.beginPath();
   let drawing = false;
 
   // 方位0～360度を3度ずつ
   for (let az = 0; az <= 360; az += 3) {
     // 地平線上の点の赤経・赤緯を取得
-    const eq = horizonEquatorialPoint(az, lat, date, lon);
+    const eq = horizonEquatorialPoint(az, lat);
     if (!eq) continue;
 
     // 赤経・赤緯の極座標平面に投影
-    const pos = projectPolar(eq.ra, eq.dec, date, lon);
+    const pos = project1stEquatorial(eq.h, eq.dec);
     // パスを作成
     if (!drawing) {
       ctx.moveTo(pos.x, pos.y);
@@ -806,7 +820,7 @@ function drawBezelScales(date, lat) {
 // lon: 経度
 function drawEquatorialGrid(date, lat, lon) {
   ctx.save();
-  //traceHorizonWindow(date, lat, lon);
+  //traceHorizonWindow(lat);
   //ctx.clip();
 
   ctx.lineWidth = 1;
@@ -842,7 +856,7 @@ function drawEquatorialGrid(date, lat, lon) {
 
   // 地平線
   ctx.save();
-  traceHorizonWindow(date, lat, lon);
+  traceHorizonWindow(lat);
   ctx.strokeStyle = "#7386a3";
   ctx.lineWidth = 2;
   ctx.stroke();
@@ -864,10 +878,8 @@ function drawEquatorial_HorizontalGrid(date, lat, lon) {
   function drawVerticalCircle(firstAzimuth, secondAzimuth) {
     ctx.beginPath();
     for (let alt = 0; alt <= 90; alt++) {
-      const point = horizontalEquatorialPoint(
-        alt, firstAzimuth, lat, lon, date
-      );
-      const pos = projectPolar(point.ra, point.dec, date, lon);
+      const point = horizontalTo1stEquatorial(alt, firstAzimuth, lat);
+      const pos = project1stEquatorial(point.h, point.dec);
       if (alt === 0) {
         ctx.moveTo(pos.x, pos.y);
       } else {
@@ -876,10 +888,8 @@ function drawEquatorial_HorizontalGrid(date, lat, lon) {
     }
 
     for (let alt = 89; alt >= 0; alt--) {
-      const point = horizontalEquatorialPoint(
-        alt, secondAzimuth, lat, lon, date
-      );
-      const pos = projectPolar(point.ra, point.dec, date, lon);
+      const point = horizontalTo1stEquatorial(alt, secondAzimuth, lat);
+      const pos = project1stEquatorial(point.h, point.dec);
       ctx.lineTo(pos.x, pos.y);
     }
     ctx.stroke();
@@ -901,8 +911,8 @@ function drawEquatorial_HorizontalGrid(date, lat, lon) {
     ["南", 180],
     ["西", 270]
   ].forEach(([name, azimuth]) => {
-    const point = horizontalEquatorialPoint(0, azimuth, lat, lon, date);
-    const pos = projectPolar(point.ra, point.dec, date, lon);
+    const point = horizontalTo1stEquatorial(0, azimuth, lat);
+    const pos = project1stEquatorial(point.h, point.dec);
     const distance = Math.hypot(pos.x - C, pos.y - C);
     const scale = distance > 0 ? (distance + 15) / distance : 1;
     ctx.fillText(
@@ -915,14 +925,12 @@ function drawEquatorial_HorizontalGrid(date, lat, lon) {
   ctx.restore();
 }
 
-// 高度・方位から赤経・赤緯へ変換
+// 地平座標から第一赤道座標へ変換
 // alt: 高度
 // az: 方位角
 // lat: 緯度
-// lon: 経度
-// date: 日時
-// return: {ra: 赤経, dec: 赤緯}
-function horizontalEquatorialPoint(alt, az, lat, lon, date) {
+// return: {h: 時角, dec: 赤緯}
+function horizontalTo1stEquatorial(alt, az, lat){
   const altRadians = alt * Math.PI / 180;
   const azRadians = az * Math.PI / 180;
   const latRadians = lat * Math.PI / 180;
@@ -935,12 +943,10 @@ function horizontalEquatorialPoint(alt, az, lat, lon, date) {
     Math.sin(altRadians) * Math.cos(latRadians) -
       Math.cos(altRadians) * Math.sin(latRadians) * Math.cos(azRadians)
   );
-  const lst = (gmst(date) + lon + 360) % 360;
-  const raDegrees =
-    ((lst - hourAngle * 180 / Math.PI) % 360 + 360) % 360;
+  const hDegrees = ((- hourAngle * 180 / Math.PI) % 360 + 360) % 360;
 
   return {
-    ra: raDegrees / 15,
+    h: hDegrees / 15,
     dec: dec * 180 / Math.PI
   };
 }
