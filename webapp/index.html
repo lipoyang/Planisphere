@@ -440,6 +440,62 @@ function project(alt, az, ra, dec, date, lon) {
   };
 }
 
+// 地平座標から第一赤道座標へ変換
+// alt: 高度
+// az: 方位角
+// lat: 緯度
+// return: {h: 時角, dec: 赤緯}
+function horizontalToEquatorial(alt, az, lat){
+  const alt_rad = alt * Math.PI / 180;
+  const az_rad  =  az * Math.PI / 180;
+  const lat_rad = lat * Math.PI / 180;
+
+  // 赤緯
+  const sinDec = Math.max(-1, Math.min(1, // 念のため [-1, +1] でクリップ
+    Math.sin(lat_rad) * Math.sin(alt_rad) +
+    Math.cos(lat_rad) * Math.cos(alt_rad) * Math.cos(az_rad)
+  ));
+  const dec = Math.asin(sinDec);
+  
+  // 時角
+  const sinH = -Math.cos(alt_rad) * Math.sin(az_rad);
+  const cosH =  Math.sin(alt_rad) * Math.cos(lat_rad)
+              - Math.cos(alt_rad) * Math.sin(lat_rad) * Math.cos(az_rad)
+  const h_rad = Math.atan2(sinH, cosH);
+  const h_deg = ((- h_rad * 180 / Math.PI) % 360 + 360) % 360;
+
+  return {
+    h: h_deg / 15,
+    dec: dec * 180 / Math.PI
+  };
+}
+
+
+// 地平線上の点の第一赤道座標を計算
+// az: 方位
+// lat: 緯度
+// return: {h: 時角, dec: 赤緯}
+function horizonEquatorial(az, lat){
+  const az_rad  =  az * Math.PI / 180;
+  const lat_rad = lat * Math.PI / 180;
+
+  // 赤緯
+  const sinDec = Math.cos(lat_rad) * Math.cos(az_rad);
+  const dec = Math.asin(sinDec);
+
+  // 時角
+  const sinH = -Math.sin(az_rad);
+  const cosH = -Math.sin(lat_rad) * Math.cos(az_rad);
+  const h_rad = Math.atan2(sinH, cosH);
+  const h_deg = (- h_rad * 180 / Math.PI + 360) % 360;
+
+  return {
+    h: h_deg / 15,
+    dec: dec * 180 / Math.PI
+  };
+}
+
+
 // 黄道傾斜角を計算 (地球の赤道傾斜角 約23度)
 // date: 日時
 // return: 黄道傾斜角
@@ -594,33 +650,6 @@ function drawDaylight(date, lat, lon) {
   ctx.restore();
 }
 
-// 地平線上の点の第一赤道座標を計算
-// az: 方位
-// lat: 緯度
-// return: {h: 時角, dec: 赤緯}
-function horizonEquatorialPoint(az, lat){
-  const az_rad  =  az * Math.PI / 180;
-  const lat_rad = lat * Math.PI / 180;
-
-  // 赤緯
-  const sinDec = -Math.cos(lat_rad) * Math.cos(az_rad);
-  const dec = Math.asin(sinDec);
-
-  // 時角
-  const cosDec = Math.cos(dec);
-  if (cosDec < 1e-6) return null;
-
-  const sinH = -Math.sin(az_rad) / cosDec;
-  const cosH =  Math.sin(lat_rad) * Math.cos(az_rad) / cosDec;
-  const h_rad = Math.atan2(sinH, cosH);
-  const h_deg = ( h_rad * 180 / Math.PI + 360) % 360;
-
-  return {
-    h: h_deg / 15,
-    dec: dec * 180 / Math.PI
-  };
-}
-
 // 地平線窓のパスを作成
 // lat: 緯度
 function traceHorizonWindow(lat) {
@@ -630,7 +659,7 @@ function traceHorizonWindow(lat) {
   // 方位0～360度を3度ずつ
   for (let az = 0; az <= 360; az += 3) {
     // 地平線上の点の赤経・赤緯を取得
-    const eq = horizonEquatorialPoint(az, lat);
+    const eq = horizonEquatorial(az, lat);
     if (!eq) continue;
 
     // 赤経・赤緯の極座標平面に投影
@@ -879,20 +908,18 @@ function drawEquatorial_HorizontalGrid(date, lat, lon) {
 
   // 南北の線
   ctx.beginPath();
-  const p_n = horizontalTo1stEquatorial(0, 0, lat); // 北の地平線
+  const p_n = horizonEquatorial(0, lat); // 北の地平線
   const pos_n = project1stEquatorial(p_n.h, p_n.dec);
   ctx.moveTo(pos_n.x, pos_n.y);
-  const p_s = horizontalTo1stEquatorial(0, 180, lat); // 南の地平線
+  const p_s = horizonEquatorial(180, lat); // 南の地平線
   const pos_s = project1stEquatorial(p_s.h, p_s.dec);
   ctx.lineTo(pos_s.x, pos_s.y);
   ctx.stroke();
-  console.log(`pos_n: ${pos_n.x}, ${pos_n.y}`);
-  console.log(`pos_s: ${pos_s.x}, ${pos_s.y}`);
 
   // 東西の線
   ctx.beginPath();
   for (let alt = 0; alt <= 90; alt++) { // 東の地平線から天頂
-    const point = horizontalTo1stEquatorial(alt, 90, lat);
+    const point = horizontalToEquatorial(alt, 90, lat);
     const pos = project1stEquatorial(point.h, point.dec);
     if (alt === 0) {
       ctx.moveTo(pos.x, pos.y);
@@ -901,7 +928,7 @@ function drawEquatorial_HorizontalGrid(date, lat, lon) {
     }
   }
   for (let alt = 89; alt >= 0; alt--) { // 天頂から西の地平線
-    const point = horizontalTo1stEquatorial(alt, 270, lat);
+    const point = horizontalToEquatorial(alt, 270, lat);
     const pos = project1stEquatorial(point.h, point.dec);
     ctx.lineTo(pos.x, pos.y);
   }
@@ -918,9 +945,9 @@ function drawEquatorial_HorizontalGrid(date, lat, lon) {
     ["南", 180],
     ["西", 270]
   ].forEach(([name, azimuth]) => {
-    const point = horizontalTo1stEquatorial(0, azimuth, lat);
+    const point = horizonEquatorial(azimuth, lat);
     const pos = project1stEquatorial(point.h, point.dec);
-    console.log(`pos: ${pos.x}, ${pos.y}`);
+    //console.log(`point: ${point.h}, ${point.dec}`);
     const distance = Math.hypot(pos.x - C, pos.y - C);
     const scale = distance > 0 ? (distance + 15) / distance : 1;
     ctx.fillText(
@@ -931,32 +958,6 @@ function drawEquatorial_HorizontalGrid(date, lat, lon) {
   });
 
   ctx.restore();
-}
-
-// 地平座標から第一赤道座標へ変換
-// alt: 高度
-// az: 方位角
-// lat: 緯度
-// return: {h: 時角, dec: 赤緯}
-function horizontalTo1stEquatorial(alt, az, lat){
-  const altRadians = alt * Math.PI / 180;
-  const azRadians = az * Math.PI / 180;
-  const latRadians = lat * Math.PI / 180;
-  const sinDec =
-    Math.sin(latRadians) * Math.sin(altRadians) +
-    Math.cos(latRadians) * Math.cos(altRadians) * Math.cos(azRadians);
-  const dec = Math.asin(Math.max(-1, Math.min(1, sinDec)));
-  const hourAngle = Math.atan2(
-    -Math.cos(altRadians) * Math.sin(azRadians),
-    Math.sin(altRadians) * Math.cos(latRadians) -
-      Math.cos(altRadians) * Math.sin(latRadians) * Math.cos(azRadians)
-  );
-  const hDegrees = ((- hourAngle * 180 / Math.PI) % 360 + 360) % 360;
-
-  return {
-    h: hDegrees / 15,
-    dec: dec * 180 / Math.PI
-  };
 }
 
 //******************************
