@@ -599,24 +599,24 @@ function drawDaylight(date, lat, lon) {
 // lat: 緯度
 // return: {h: 時角, dec: 赤緯}
 function horizonEquatorialPoint(az, lat){
-  const azRadians = az * Math.PI / 180;
-  const latRadians = lat * Math.PI / 180;
-  const dec = Math.asin(
-    Math.max(-1, Math.min(1, -Math.cos(latRadians) * Math.cos(azRadians)))
-  );
+  const az_rad  =  az * Math.PI / 180;
+  const lat_rad = lat * Math.PI / 180;
 
+  // 赤緯
+  const sinDec = -Math.cos(lat_rad) * Math.cos(az_rad);
+  const dec = Math.asin(sinDec);
+
+  // 時角
   const cosDec = Math.cos(dec);
   if (cosDec < 1e-6) return null;
 
-  const sinH = -Math.sin(azRadians) * Math.cos(0) / cosDec;
-  const cosH =
-    (-Math.sin(latRadians) * Math.sin(dec)) /
-    (Math.cos(latRadians) * cosDec);
-  const hourAngle = Math.atan2(sinH, cosH);
-  const hDegrees = ( - hourAngle * 180 / Math.PI + 360) % 360;
+  const sinH = -Math.sin(az_rad) / cosDec;
+  const cosH =  Math.sin(lat_rad) * Math.cos(az_rad) / cosDec;
+  const h_rad = Math.atan2(sinH, cosH);
+  const h_deg = ( h_rad * 180 / Math.PI + 360) % 360;
 
   return {
-    h: hDegrees / 15,
+    h: h_deg / 15,
     dec: dec * 180 / Math.PI
   };
 }
@@ -874,31 +874,38 @@ function drawEquatorialGrid(date, lat, lon) {
 // lon: 経度
 function drawEquatorial_HorizontalGrid(date, lat, lon) {
   ctx.save();
-
-  function drawVerticalCircle(firstAzimuth, secondAzimuth) {
-    ctx.beginPath();
-    for (let alt = 0; alt <= 90; alt++) {
-      const point = horizontalTo1stEquatorial(alt, firstAzimuth, lat);
-      const pos = project1stEquatorial(point.h, point.dec);
-      if (alt === 0) {
-        ctx.moveTo(pos.x, pos.y);
-      } else {
-        ctx.lineTo(pos.x, pos.y);
-      }
-    }
-
-    for (let alt = 89; alt >= 0; alt--) {
-      const point = horizontalTo1stEquatorial(alt, secondAzimuth, lat);
-      const pos = project1stEquatorial(point.h, point.dec);
-      ctx.lineTo(pos.x, pos.y);
-    }
-    ctx.stroke();
-  }
-
   ctx.strokeStyle = "rgba(255,207,128,0.8)";
   ctx.lineWidth = 1;
-  drawVerticalCircle(0, 180);
-  drawVerticalCircle(90, 270);
+
+  // 南北の線
+  ctx.beginPath();
+  const p_n = horizontalTo1stEquatorial(0, 0, lat); // 北の地平線
+  const pos_n = project1stEquatorial(p_n.h, p_n.dec);
+  ctx.moveTo(pos_n.x, pos_n.y);
+  const p_s = horizontalTo1stEquatorial(0, 180, lat); // 南の地平線
+  const pos_s = project1stEquatorial(p_s.h, p_s.dec);
+  ctx.lineTo(pos_s.x, pos_s.y);
+  ctx.stroke();
+  console.log(`pos_n: ${pos_n.x}, ${pos_n.y}`);
+  console.log(`pos_s: ${pos_s.x}, ${pos_s.y}`);
+
+  // 東西の線
+  ctx.beginPath();
+  for (let alt = 0; alt <= 90; alt++) { // 東の地平線から天頂
+    const point = horizontalTo1stEquatorial(alt, 90, lat);
+    const pos = project1stEquatorial(point.h, point.dec);
+    if (alt === 0) {
+      ctx.moveTo(pos.x, pos.y);
+    } else {
+      ctx.lineTo(pos.x, pos.y);
+    }
+  }
+  for (let alt = 89; alt >= 0; alt--) { // 天頂から西の地平線
+    const point = horizontalTo1stEquatorial(alt, 270, lat);
+    const pos = project1stEquatorial(point.h, point.dec);
+    ctx.lineTo(pos.x, pos.y);
+  }
+  ctx.stroke();
 
   ctx.fillStyle = "#ffcf80";
   ctx.font = "bold 22px sans-serif";
@@ -913,6 +920,7 @@ function drawEquatorial_HorizontalGrid(date, lat, lon) {
   ].forEach(([name, azimuth]) => {
     const point = horizontalTo1stEquatorial(0, azimuth, lat);
     const pos = project1stEquatorial(point.h, point.dec);
+    console.log(`pos: ${pos.x}, ${pos.y}`);
     const distance = Math.hypot(pos.x - C, pos.y - C);
     const scale = distance > 0 ? (distance + 15) / distance : 1;
     ctx.fillText(
