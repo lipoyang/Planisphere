@@ -419,18 +419,10 @@ function projectEquatorial(ra, dec, date, lon) {
   };
 }
 
-// 赤道座標から平面への投影
+// 地平座標から平面への投影
 // alt: 高度, az: 方位
 // return: {x: x座標, y:y座標}
-function project(alt, az, ra, dec, date, lon) {
-  if (projectionMode === "equatorial" &&
-      Number.isFinite(ra) &&
-      Number.isFinite(dec) &&
-      date &&
-      Number.isFinite(lon)) {
-    return projectEquatorial(ra, dec, date, lon);
-  }
-
+function projectHorizontal(alt, az) {
   const a = az * Math.PI / 180;
   const r = (90-alt)/90 * R;
 
@@ -438,6 +430,31 @@ function project(alt, az, ra, dec, date, lon) {
     x: C - r * Math.sin(a),
     y: C - r * Math.cos(a)
   };
+}
+
+// 平面への投影
+// ra: 赤経, dec: 赤緯
+// date: 日時
+// lat: 緯度, lon: 経度
+// return: {x: x座標, y:y座標}
+function project(ra, dec, date, lat, lon) {
+
+  if (projectionMode === "equatorial") {
+    // 赤道座標から平面に投影
+    if(dec > polarMinDeclination){
+      return projectEquatorial(ra, dec, date, lon);
+    }else{
+      return null;
+    }
+  }else{
+    // 地平座標から平面に投影
+    const p = altAz(ra, dec, date, lat, lon);
+    if (p.alt > 0){
+      return projectHorizontal(p.alt, p.az);
+    }else{
+      return null;
+    }
+  }
 }
 
 // 地平座標から第一赤道座標へ変換
@@ -583,7 +600,7 @@ function draw() {
       Math.abs(lat)>90 ||
       Math.abs(lon)>180) return;
 
-  polarMinDeclination = Math.min(Math.max(-90, lat - 90), -23.4);
+  polarMinDeclination = Math.min(Math.max(-90, lat - 90), -25);
 
   // 背景
   // ctx.clearRect(0,0,800,800);
@@ -1039,7 +1056,7 @@ function drawHorizontal_EquatorialGrid(date, lat, lon) {
       const p = altAz(eq.ra, eq.dec, date, lat, lon);
 
       if (p.alt > 0) {
-        const pos = project(p.alt, p.az, eq.ra, eq.dec, date, lon);
+        const pos = projectHorizontal(p.alt, p.az);
 
         if (!drawing) {
           ctx.moveTo(pos.x, pos.y);
@@ -1104,13 +1121,12 @@ function drawSun(date, lat, lon) {
 
   // 太陽を描画
   const sun = sunEquatorial(date);
-  const p = altAz(sun.ra, sun.dec, date, lat, lon);
 
   ctx.save();
 
-  // 地平線より上にある場合だけ表示
-  if (p.alt > 0) {
-    const pos = project(p.alt, p.az, sun.ra, sun.dec, date, lon);
+  // 平面に投影
+  const pos = project(sun.ra, sun.dec, date, lat, lon);
+  if(pos !== null){
 
     // 太陽の光彩
     const gradient = ctx.createRadialGradient(
@@ -1186,12 +1202,9 @@ function drawEcliptic(date, lat, lon) {
       Math.sin(epsilon) * Math.sin(lam)
     ) * 180 / Math.PI;
 
-    // 高度・方位
-    const p = altAz(ra, dec, date, lat, lon);
-
-    if (p.alt > 0) {
-      const pos = project(p.alt, p.az, ra, dec, date, lon);
-
+    // 平面に投影
+    const pos = project(ra, dec, date, lat, lon);
+    if(pos !== null) {
       if (!drawing) {
         ctx.moveTo(pos.x, pos.y);
         drawing = true;
@@ -1248,11 +1261,10 @@ function drawEclipticScale(date, lat, lon) {
     ) * 180 / Math.PI;
 
     const raHours = (ra + 360) % 360 / 15;
-    const pos = altAz(raHours, dec, date, lat, lon);
 
-    if (pos.alt <= 0) continue;
-
-    const p = project(pos.alt, pos.az, raHours, dec, date, lon);
+    // 平面に投影
+    const p = project(raHours, dec, date, lat, lon);
+    if (p === null) continue;
     const a = Math.atan2(p.y - C, p.x - C);
 
     // 黄道上の目盛り線
@@ -1274,13 +1286,14 @@ function drawEclipticScale(date, lat, lon) {
       ) * 180 / Math.PI;
 
       const raHours = (ra + 360) % 360 / 15;
-      const pos = altAz(raHours, dec, date, lat, lon);
 
-      return project(pos.alt, pos.az, raHours, dec, date, lon);
+      return project(raHours, dec, date, lat, lon);
     }
 
-    const p1 = getEclipticPoint(lambda - delta);
-    const p2 = getEclipticPoint(lambda + delta);
+    let p1 = getEclipticPoint(lambda - delta);
+    let p2 = getEclipticPoint(lambda + delta);
+    if(p1 === null) p1 = p;
+    if(p2 === null) p2 = p;
 
     // 黄道の接線方向
     const dx = p2.x - p1.x;
@@ -1319,11 +1332,9 @@ function drawEclipticScale(date, lat, lon) {
     ) * 180 / Math.PI;
 
     const raHours = (ra + 360) % 360 / 15;
-    const pos = altAz(raHours, dec, date, lat, lon);
 
-    if (pos.alt <= 0) continue;
-
-    const p = project(pos.alt, pos.az, raHours, dec, date, lon);
+    const p = project(raHours, dec, date, lat, lon);
+    if (p === null) continue;
     const a = Math.atan2(p.y - C, p.x - C);
     const labelR = Math.hypot(p.x - C, p.y - C) + 28;
 
@@ -1454,11 +1465,10 @@ function drawMoon(date, lat, lon) {
 
   // 月を描画
   const moon = moonEquatorial(date);
-  const p = altAz(moon.ra, moon.dec, date, lat, lon);
 
-  if (p.alt <= 0) return;
-
-  const pos = project(p.alt, p.az, moon.ra, moon.dec, date, lon);
+  // 平面に投影
+  const pos = project(moon.ra, moon.dec, date, lat, lon);
+  if(pos === null) return;
 
   ctx.save();
 
@@ -1535,10 +1545,10 @@ function drawLunarOrbit(date, lat, lon) {
     const dec = Math.asin(
       y * Math.sin(epsilon) + z * Math.cos(epsilon)
     ) * 180 / Math.PI;
-    const p = altAz(ra / 15, dec, date, lat, lon);
 
-    if (p.alt > 0) {
-      const pos = project(p.alt, p.az, ra / 15, dec, date, lon);
+    // 平面に投影
+    const pos = project(ra / 15, dec, date, lat, lon);
+    if (pos !== null) {
       if (!drawing) {
         ctx.moveTo(pos.x, pos.y);
         drawing = true;
@@ -1578,7 +1588,7 @@ function drawStars(date, lat, lon)
       const p1 = starPositions[indices[j]];
       const p2 = starPositions[indices[j + 1]];
 
-      if (!p1 || !p2 || p1.alt <= 0 || p2.alt <= 0) {
+      if (!p1 || !p2 || p1.pos === null || p2.pos === null) {
         continue;
       }
 
@@ -1600,7 +1610,7 @@ function drawStars(date, lat, lon)
     const index = indices[0];
     if(name === "") return;
     const p = starPositions[index];
-    if (p.alt <= 5) return;
+    if(p.pos === null) return;
     ctx.fillText(
       name,
       p.pos.x,
@@ -1610,7 +1620,7 @@ function drawStars(date, lat, lon)
 
   // 星
   starPositions.forEach((p,i) => {
-    if (p.alt <= 0) return;
+    if (p.pos === null) return;
 
     // 等級に応じた星の大きさ
     const size = Math.max(1.2,4.5-p.mag*0.8);
@@ -1638,16 +1648,13 @@ function drawStars(date, lat, lon)
 // date: 日時
 // lat: 緯度
 // lon: 経度
-// return: {name: 星の名前, mag: 視等級, alt: 高度, az: 方位, pos: 投影座標(x,y) }
+// return: {name: 星の名前, mag: 視等級, pos: 投影座標(x,y) }
 function getStarPositions(date, lat, lon) {
   return STARS.map(s => {
-    const p = altAz(s[1],s[2],date,lat,lon);
     return {
       name:s[0],
       mag:s[3],
-      alt:p.alt,
-      az:p.az,
-      pos:project(p.alt,p.az,s[1],s[2],date,lon)
+      pos:project(s[1],s[2],date,lat,lon)
     };
   });
 }
@@ -1691,7 +1698,7 @@ function heliocentricPosition(orbit, days) {
 // date: 日時
 // lat: 緯度
 // lon: 経度
-// return: {name: 惑星の名前, color: 表示色, alt: 高度, pos: 投影座標(x,y) }
+// return: {name: 惑星の名前, color: 表示色, pos: 投影座標(x,y) }
 function planetPositions(date, lat, lon) {
   const days = julianDate(date) - 2451543.5;
   const sunVector = heliocentricPosition(EARTH_ORBIT, days);
@@ -1720,13 +1727,11 @@ function planetPositions(date, lat, lon) {
     const dec = Math.asin(
       (y * Math.sin(epsilon) + z * Math.cos(epsilon)) / distance
     ) * 180 / Math.PI;
-    const horizontal = altAz(ra / 15, dec, date, lat, lon);
 
     return {
       name: planet.name,
       color: planet.color,
-      alt: horizontal.alt,
-      pos: project(horizontal.alt, horizontal.az, ra / 15, dec, date, lon)
+      pos: project(ra / 15, dec, date, lat, lon)
     };
   });
 }
@@ -1737,7 +1742,7 @@ function planetPositions(date, lat, lon) {
 // lon: 経度
 function drawPlanets(date, lat, lon) {
   planetPositions(date, lat, lon).forEach(planet => {
-    if (planet.alt <= 0) return;
+    if (planet.pos === null) return;
 
     ctx.save();
 
@@ -1916,7 +1921,7 @@ canvas.addEventListener("click",e => {
   let minDist = 15;
 
   starPositions.forEach(p => {
-    if (p.alt <= 0) return;
+    if (p.pos === null) return;
     const dx=x-p.pos.x;
     const dy=y-p.pos.y;
     const dist=Math.hypot(dx,dy);
@@ -1930,9 +1935,7 @@ canvas.addEventListener("click",e => {
   if (nearest) {
     $("info").textContent =
       nearest.name +
-      "　高度：" + nearest.alt.toFixed(1) +
-      "°　方位：" + nearest.az.toFixed(1) +
-      "°　視等級：" + nearest.mag;
+      "　視等級：" + nearest.mag;
   }
 });
 
