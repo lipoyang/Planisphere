@@ -612,7 +612,6 @@ function draw() {
   polarMinDeclination = Math.min(Math.max(-90, lat - 90), -25);
 
   // 背景
-  // ctx.clearRect(0,0,800,800);
   ctx.fillStyle = "#07111f";
   ctx.fillRect(0,0,800,800);
 
@@ -640,6 +639,18 @@ function draw() {
 
   // 惑星
   drawPlanets(date, lat, lon);
+
+  // 赤道座標平面表示の場合
+  if (projectionMode === "equatorial") {
+
+    // 地平線より下を塗り分け
+    drawBelowHorizon(lat);
+    
+    // 赤道座標平面に南北線・東西線と方位を描画
+    if(lat < 90){ // 北極点では非表示
+      drawEquatorial_HorizontalGrid(date, lat, lon);
+    }
+  }
 
   $("info").textContent = ""; // date.toLocaleString("ja-JP") + "　観測地点：" + lat + "°, " + lon + "°";
 }
@@ -676,10 +687,22 @@ function drawDaylight(date, lat, lon) {
   ctx.restore();
 }
 
+// 地平線窓の外側 (高度がマイナス) を塗り分け
+function drawBelowHorizon(lat) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(C, C, R, 0, Math.PI * 2);
+  traceHorizonWindow(lat, false);
+  ctx.clip("evenodd");
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.fillRect(C - R, C - R, R * 2, R * 2);
+  ctx.restore();
+}
+
 // 地平線窓のパスを作成
 // lat: 緯度
-function traceHorizonWindow(lat) {
-  ctx.beginPath();
+function traceHorizonWindow(lat, beginNewPath = true) {
+  if (beginNewPath) ctx.beginPath();
 
   if (lat === 0) {
     ctx.arc(C, C, R, 0, Math.PI);
@@ -939,11 +962,6 @@ function drawEquatorialGrid(date, lat, lon) {
   }
 
   ctx.restore();
-
-  // 赤道座標平面に南北線・東西線と方位を描画
-  if(lat < 90){ // 北極点では非表示
-    drawEquatorial_HorizontalGrid(date, lat, lon);
-  }
 }
 
 // 赤道座標平面に東西・南北の線と方位を描画
