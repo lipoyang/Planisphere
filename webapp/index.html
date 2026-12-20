@@ -493,6 +493,15 @@ function horizontalToEquatorial(alt, az, lat){
 // lat: 緯度
 // return: {h: 時角, dec: 赤緯}
 function horizonEquatorial(az, lat){
+
+  // 緯度0度(赤道), 方位角180度(南)のときは例外
+  if(lat === 0 && az === 180){
+    return {
+      h: 0,
+      dec: -90
+    };
+  }
+
   const az_rad  =  az * Math.PI / 180;
   const lat_rad = lat * Math.PI / 180;
 
@@ -671,23 +680,48 @@ function drawDaylight(date, lat, lon) {
 // lat: 緯度
 function traceHorizonWindow(lat) {
   ctx.beginPath();
-  let drawing = false;
 
-  // 方位0～360度を3度ずつ
-  for (let az = 0; az <= 360; az += 3) {
-    // 地平線上の点の赤経・赤緯を取得
+  if (lat === 0) {
+    ctx.arc(C, C, R, 0, Math.PI);
+    ctx.closePath();
+    return;
+  }
+
+  // 方位角 az の地平線の点を極座標平面に投影
+  const projectAzimuth = az => {
     const eq = horizonEquatorial(az, lat);
-    if (!eq) continue;
+    return project1stEquatorial(eq.h, eq.dec);
+  };
 
-    // 赤経・赤緯の極座標平面に投影
-    const pos = project1stEquatorial(eq.h, eq.dec);
-    // パスを作成
-    if (!drawing) {
-      ctx.moveTo(pos.x, pos.y);
-      drawing = true;
+  const maxSqDistance = 1000; // 自乗距離の閾値 (33ピクセル)
+  const maxDepth = 8; // 分割の最大深さ
+
+  // 線分を追加 (始点方位角, 始点, 終点方位角, 終点, 分割の深さ)
+  const appendSegment = (startAz, start, endAz, end, depth) => {
+    // 始点と終点の自乗距離が閾値を超えていたら再帰的に2分割
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 > maxSqDistance && depth < maxDepth) {
+      const midAz = (startAz + endAz) / 2; // 2点の中間の方位
+      const mid = projectAzimuth(midAz);   // 極座標平面に投影
+      appendSegment(startAz, start, midAz, mid, depth + 1);
+      appendSegment(midAz, mid, endAz, end, depth + 1);
     } else {
-      ctx.lineTo(pos.x, pos.y);
+      ctx.lineTo(end.x, end.y);
     }
+  };
+
+  // 北から開始
+  let start = projectAzimuth(0);
+  ctx.moveTo(start.x, start.y);
+  // 360度を3度ずつ
+  for (let az = 0; az < 360; az += 3) {
+    // 次の点
+    const end = projectAzimuth(az + 3);
+    // 線分を追加
+    appendSegment(az, start, az + 3, end, 0);
+    start = end;
   }
   ctx.closePath();
 }
@@ -866,8 +900,6 @@ function drawBezelScales(date, lat) {
 // lon: 経度
 function drawEquatorialGrid(date, lat, lon) {
   ctx.save();
-  //traceHorizonWindow(lat);
-  //ctx.clip();
 
   ctx.lineWidth = 1;
 
