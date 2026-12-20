@@ -899,8 +899,16 @@ function drawBezelScales(date, lat) {
 // lat: 緯度
 // lon: 経度
 function drawEquatorialGrid(date, lat, lon) {
-  ctx.save();
 
+  // 地平線
+  ctx.save();
+  traceHorizonWindow(lat);
+  ctx.strokeStyle = "#7386a3";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+  
+  ctx.save();
   ctx.lineWidth = 1;
 
   // 赤緯の線 (30度刻み)
@@ -930,14 +938,6 @@ function drawEquatorialGrid(date, lat, lon) {
     ctx.stroke();
   }
 
-  ctx.restore();
-
-  // 地平線
-  ctx.save();
-  traceHorizonWindow(lat);
-  ctx.strokeStyle = "#7386a3";
-  ctx.lineWidth = 2;
-  ctx.stroke();
   ctx.restore();
 
   // 赤道座標平面に南北線・東西線と方位を描画
@@ -1087,7 +1087,7 @@ function drawHorizontal_EquatorialGrid(date, lat, lon) {
       const eq = getPosition(i);
       const p = altAz(eq.ra, eq.dec, date, lat, lon);
 
-      if (p.alt > 0) {
+      if (p.alt > -1.0e-6) { // >0 としないのは、北緯90度で赤道を描画するため
         const pos = projectHorizontal(p.alt, p.az);
 
         if (!drawing) {
