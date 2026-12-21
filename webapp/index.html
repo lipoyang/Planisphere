@@ -63,6 +63,15 @@ canvas:active {
   padding: 0;
   accent-color: #8eb8ff;
 }
+.star-display-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 label { font-size: 12px; color: #aebdd3; }
 #lat,
 #lon {
@@ -135,6 +144,14 @@ select {
   <div class="field toggle-field">
     <label><input type="checkbox" id="show-stars" checked>恒星</label>
   </div>
+  <fieldset id="star-display-options" class="star-display-options" aria-label="恒星の詳細表示">
+    <div class="field toggle-field">
+      <label><input type="checkbox" id="show-constellations" checked>星座名</label>
+    </div>
+    <div class="field toggle-field">
+      <label><input type="checkbox" id="show-star-names" checked>恒星名</label>
+    </div>
+  </fieldset>
   <div class="field toggle-field">
     <label><input type="checkbox" id="show-moon" checked>月</label>
   </div>
@@ -615,6 +632,7 @@ function draw() {
   let lat = Number($("lat").value);
   let lon = Number($("lon").value);
   projectionMode = $("projection").value;
+  $("star-display-options").disabled = !$("show-stars").checked;
 
   // 値のチェック
   if (lat < 0) {
@@ -1668,6 +1686,8 @@ function drawStars(date, lat, lon)
   // 恒星の位置を計算
   starPositions = getStarPositions(date,lat,lon);
 
+  ctx.save();
+
   // 星座線
   ctx.strokeStyle = "rgba(130,175,220,0.55)";
   ctx.lineWidth = 1.5;
@@ -1691,23 +1711,25 @@ function drawStars(date, lat, lon)
   });
 
   // 星座名
-  ctx.font = "15px sans-serif";
-  ctx.fillStyle = "rgba(150,190,230,0.8)";
-  ctx.textAlign = "center";
+  if ($("show-constellations").checked) {
+    ctx.font = "15px sans-serif";
+    ctx.fillStyle = "rgba(150,190,230,0.8)";
+    ctx.textAlign = "center";
 
-  CONSTELLATIONS.forEach(con => {
-    const name = con[0];
-    const indices = con[1];
-    const index = indices[0];
-    if(name === "") return;
-    const p = starPositions[index];
-    if(p.pos === null) return;
-    ctx.fillText(
-      name,
-      p.pos.x,
-      p.pos.y - 15
-    );
-  });
+    CONSTELLATIONS.forEach(con => {
+      const name = con[0];
+      const indices = con[1];
+      const index = indices[0];
+      if(name === "") return;
+      const p = starPositions[index];
+      if(p.pos === null) return;
+      ctx.fillText(
+        name,
+        p.pos.x,
+        p.pos.y - 15
+      );
+    });
+  }
 
   // 星
   starPositions.forEach((p,i) => {
@@ -1722,7 +1744,7 @@ function drawStars(date, lat, lon)
     ctx.fill();
 
     // 明るい星には名前を表示
-    if (p.mag <= 1.5) {
+    if ($("show-star-names").checked && p.mag <= 1.5) {
       ctx.font = "12px sans-serif";
       ctx.textAlign = "left";
       ctx.fillStyle = "#dce7ff";
@@ -1733,6 +1755,8 @@ function drawStars(date, lat, lon)
       );
     }
   });
+
+  ctx.restore();
 }
 
 // 恒星の位置を計算
@@ -2051,7 +2075,7 @@ function setNow() {
 $("projection").addEventListener("change",draw);
 
 // 恒星・月・惑星・昼夜の表示の有効/無効
-["show-stars","show-moon","show-planets","show-daylight"].forEach(id => {
+["show-stars","show-constellations","show-star-names","show-moon","show-planets","show-daylight"].forEach(id => {
   $(id).addEventListener("change",draw);
 });
 
