@@ -289,6 +289,14 @@ const CONSTELLATIONS = [
   ["ペガサス座", [51,52,54,53,51,55]]
 ];
 
+// 星座をまたいで形作る星の並び, 恒星番号（stars配列の添字）
+const ASTERISMS = [
+  ["夏の大三角", [31,36,34,31]],
+  ["冬の大三角", [15,43,45,15]],
+  ["春の大曲線", [6,30,29]],
+  ["秋の四辺形", [51,52,54,53,51]]
+];
+
 // 恒星の見かけの位置
 let starPositions = [];
 
@@ -1709,9 +1717,30 @@ function drawStars(date, lat, lon)
       ctx.stroke();
     }
   });
+  
+  // アステリズムの線
+  ctx.strokeStyle = "rgba(255,210,120,0.9)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
 
-  // 星座名
+  ASTERISMS.forEach(asterism => {
+    const indices = asterism[1];
+    const positions = indices.map(index => starPositions[index].pos);
+
+    for (let i = 0; i < positions.length - 1; i++) {
+      const start = positions[i];
+      const end = positions[i + 1];
+      if (start === null || end === null) continue;
+
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      ctx.lineTo(end.x, end.y);
+      ctx.stroke();
+    }
+  });
+
   if ($("show-constellations").checked) {
+    // 星座名
     ctx.font = "15px sans-serif";
     ctx.fillStyle = "rgba(150,190,230,0.8)";
     ctx.textAlign = "center";
@@ -1728,6 +1757,30 @@ function drawStars(date, lat, lon)
         p.pos.x,
         p.pos.y - 15
       );
+    });
+
+    // アステリズムの名前
+    ctx.strokeStyle = "rgba(255,210,120,0.9)";
+    ctx.fillStyle = "rgba(255,225,165,0.95)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+
+    ASTERISMS.forEach(asterism => {
+      const indices = asterism[1];
+      const positions = indices.map(index => starPositions[index].pos);
+      const visiblePositions = positions.filter(position => position !== null);
+      if (visiblePositions.length === 0) return;
+
+      const center = visiblePositions.reduce(
+        (sum, position) => ({
+          x: sum.x + position.x / visiblePositions.length,
+          y: sum.y + position.y / visiblePositions.length
+        }),
+        {x: 0, y: 0}
+      );
+      ctx.font = "bold 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(asterism[0], center.x, center.y - 12);
     });
   }
 
