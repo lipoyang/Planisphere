@@ -46,6 +46,23 @@ canvas:active {
   flex-direction: column;
   gap: 5px;
 }
+.toggle-field {
+  justify-content: center;
+}
+.toggle-field label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.toggle-field input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: #8eb8ff;
+}
 label { font-size: 12px; color: #aebdd3; }
 #lat,
 #lon {
@@ -113,6 +130,20 @@ select {
   <button id="next-day">+1日</button>
   <button id="prev-10-days">-10日</button>
   <button id="next-10-days">+10日</button>
+</div>
+<div class="controls">
+  <div class="field toggle-field">
+    <label><input type="checkbox" id="show-stars" checked>恒星</label>
+  </div>
+  <div class="field toggle-field">
+    <label><input type="checkbox" id="show-moon" checked>月</label>
+  </div>
+  <div class="field toggle-field">
+    <label><input type="checkbox" id="show-planets" checked>惑星</label>
+  </div>
+  <div class="field toggle-field">
+    <label><input type="checkbox" id="show-daylight" checked>昼夜</label>
+  </div>
 </div>
 
 <div class="info" id="info">
@@ -616,7 +647,9 @@ function draw() {
   ctx.fillRect(0,0,800,800);
 
   // 日中は天を明るく表示
-  drawDaylight(date, lat, lon);
+  if ($("show-daylight").checked) {
+    drawDaylight(date, lat, lon);
+  }
 
   // 日付・時刻目盛り
   drawBezelScales(date, lat);
@@ -632,19 +665,27 @@ function draw() {
   drawSun(date, lat, lon);
   
   // 月と白道
-  drawMoon(date, lat, lon);
+  if ($("show-moon").checked) {
+    drawMoon(date, lat, lon);
+  }
 
   // 恒星と星座
-  drawStars(date, lat, lon);
+  if ($("show-stars").checked) {
+    drawStars(date, lat, lon);
+  }
 
   // 惑星
-  drawPlanets(date, lat, lon);
+  if ($("show-planets").checked) {
+    drawPlanets(date, lat, lon);
+  }
 
   // 赤道座標平面表示の場合
   if (projectionMode === "equatorial") {
 
     // 地平線より下を塗り分け
-    drawBelowHorizon(lat);
+    if ($("show-daylight").checked) {
+      drawBelowHorizon(lat);
+    }
     
     // 赤道座標平面に南北線・東西線と方位を描画
     if(lat < 90){ // 北極点では非表示
@@ -2008,6 +2049,11 @@ function setNow() {
 
 // 投影モード
 $("projection").addEventListener("change",draw);
+
+// 恒星・月・惑星・昼夜の表示の有効/無効
+["show-stars","show-moon","show-planets","show-daylight"].forEach(id => {
+  $(id).addEventListener("change",draw);
+});
 
 // 現在時刻ボタン
 $("now").onclick = () => {
