@@ -176,126 +176,189 @@ select {
 //******************************
 
 // 恒星の 名前, 赤経(時), 赤緯(度), 視等級
-const STARS = [
+const STARS = {
   // おおぐま座
-  ["ドゥーベ",11.062,61.751,1.8],
-  ["メラク",11.031,56.382,2.4],
-  ["フェクダ",11.897,53.695,2.4],
-  ["メグレズ",12.257,57.033,3.3],
-  ["アリオト",12.900,55.960,1.8],
-  ["ミザール",13.399,54.925,2.2],
-  ["アルカイド",13.792,49.313,1.9],
+  dubhe:       {name:"ドゥーベ", ra:11.062, dec:61.751, mag:1.8},
+  merak:       {name:"メラク", ra:11.031, dec:56.382, mag:2.4},
+  phecda:      {name:"フェクダ", ra:11.897, dec:53.695, mag:2.4},
+  megrez:      {name:"メグレズ", ra:12.257, dec:57.033, mag:3.3},
+  alioth:      {name:"アリオト", ra:12.900, dec:55.960, mag:1.8},
+  mizar:       {name:"ミザール", ra:13.399, dec:54.925, mag:2.2},
+  alkaid:      {name:"アルカイド", ra:13.792, dec:49.313, mag:1.9},
 
   // こぐま座
-  ["ポラリス",2.530,89.264,2.0],
-  ["コカブ",14.845,74.155,2.1],
-  ["フェルカド",15.345,71.834,3.0],
+  polaris:     {name:"ポラリス", ra:2.530, dec:89.264, mag:2.0},
+  kochab:      {name:"コカブ", ra:14.845, dec:74.155, mag:2.1},
+  pherkad:     {name:"フェルカド", ra:15.345, dec:71.834, mag:3.0},
 
   // カシオペヤ座
-  ["カフ",0.153,59.150,2.3],
-  ["シェダル",0.675,56.537,2.2],
-  ["ナビ",0.945,60.717,2.5],
-  ["ルクバー",1.430,60.235,2.7],
-  ["セギン",1.907,63.670,3.4],
+  caph:        {name:"カフ", ra:0.153, dec:59.150, mag:2.3},
+  schedar:     {name:"シェダル", ra:0.675, dec:56.537, mag:2.2},
+  navi:        {name:"ナビ", ra:0.945, dec:60.717, mag:2.5},
+  ruchbah:     {name:"ルクバー", ra:1.430, dec:60.235, mag:2.7},
+  segin:       {name:"セギン", ra:1.907, dec:63.670, mag:3.4},
 
   // オリオン座
-  ["ベテルギウス",5.919,7.407,0.5],
-  ["ベラトリックス",5.419,6.350,1.6],
-  ["アルニタク",5.679,-1.943,1.8],
-  ["アルニラム",5.603,-1.202,1.7],
-  ["ミンタカ",5.533,-0.299,2.2],
-  ["リゲル",5.242,-8.202,0.1],
-  ["サイフ",5.796,-9.670,2.1],
+  betelgeuse:  {name:"ベテルギウス", ra:5.919, dec:7.407, mag:0.5},
+  bellatrix:   {name:"ベラトリックス", ra:5.419, dec:6.350, mag:1.6},
+  alnitak:     {name:"アルニタク", ra:5.679, dec:-1.943, mag:1.8},
+  alnilam:     {name:"アルニラム", ra:5.603, dec:-1.202, mag:1.7},
+  mintaka:     {name:"ミンタカ", ra:5.533, dec:-0.299, mag:2.2},
+  rigel:       {name:"リゲル", ra:5.242, dec:-8.202, mag:0.1},
+  saiph:       {name:"サイフ", ra:5.796, dec:-9.670, mag:2.1},
 
   // おうし座
-  ["アルデバラン",4.599,16.509,0.9],
-  ["エルナト",5.438,28.608,1.7],
+  aldebaran:   {name:"アルデバラン", ra:4.599, dec:16.509, mag:0.9},
+  elnath:      {name:"エルナト", ra:5.438, dec:28.608, mag:1.7},
 
   // ふたご座
-  ["カストル",7.577,31.888,1.6],
-  ["ポルックス",7.755,28.026,1.1],
+  castor:      {name:"カストル", ra:7.577, dec:31.888, mag:1.6},
+  pollux:      {name:"ポルックス", ra:7.755, dec:28.026, mag:1.1},
 
   // しし座
-  ["レグルス",10.139,11.967,1.4],
-  ["デネボラ",11.818,14.572,2.1],
-  ["アルギエバ",10.333,19.842,2.0],
+  regulus:     {name:"レグルス", ra:10.139, dec:11.967, mag:1.4},
+  denebola:    {name:"デネボラ", ra:11.818, dec:14.572, mag:2.1},
+  algieba:     {name:"アルギエバ", ra:10.333, dec:19.842, mag:2.0},
 
   // おとめ座
-  ["スピカ",13.420,-11.161,1.0],
+  spica:       {name:"スピカ", ra:13.420, dec:-11.161, mag:1.0},
 
   // うしかい座
-  ["アルクトゥルス",14.261,19.182,-0.1],
+  arcturus:    {name:"アルクトゥルス", ra:14.261, dec:19.182, mag:-0.1},
 
   // こと座
-  ["ベガ",18.615,38.784,0.0],
-  ["シェリアク",18.835,33.363,3.5],
-  ["スラファト",18.982,32.690,3.3],
+  vega:        {name:"ベガ", ra:18.615, dec:38.784, mag:0.0},
+  sheliak:     {name:"シェリアク", ra:18.835, dec:33.363, mag:3.5},
+  sulafat:     {name:"スラファト", ra:18.982, dec:32.690, mag:3.3},
 
   // わし座
-  ["アルタイル",19.846,8.868,0.8],
-  ["タラゼド",19.771,10.613,2.7],
+  altair:      {name:"アルタイル", ra:19.846, dec:8.868, mag:0.8},
+  tarazed:     {name:"タラゼド", ra:19.771, dec:10.613, mag:2.7},
 
   // はくちょう座
-  ["デネブ",20.690,45.280,1.3],
-  ["サドル",20.370,40.257,2.2],
-  ["ギェナー",20.770,33.970,2.5],
+  deneb:       {name:"デネブ", ra:20.690, dec:45.280, mag:1.3},
+  sadr:        {name:"サドル", ra:20.370, dec:40.257, mag:2.2},
+  gienah:      {name:"ギェナー", ra:20.770, dec:33.970, mag:2.5},
 
   // さそり座
-  ["アンタレス",16.490,-26.432,1.0],
-  ["シャウラ",17.560,-37.104,1.6],
-  ["サルガス",17.622,-42.998,1.9],
+  antares:     {name:"アンタレス", ra:16.490, dec:-26.432, mag:1.0},
+  shaula:      {name:"シャウラ", ra:17.560, dec:-37.104, mag:1.6},
+  sargas:      {name:"サルガス", ra:17.622, dec:-42.998, mag:1.9},
 
   // いて座
-  ["カウス・アウストラリス",18.403,-34.384,1.8],
+  kaus_australis: {name:"カウス・アウストラリス", ra:18.403, dec:-34.384, mag:1.8},
 
   // こいぬ座
-  ["プロキオン",7.655,5.225,0.4],
-  ["ゴメイサ",7.453,8.289,3.0],
+  procyon:     {name:"プロキオン", ra:7.655, dec:5.225, mag:0.4},
+  gomaisa:     {name:"ゴメイサ", ra:7.453, dec:8.289, mag:3.0},
 
   // おおいぬ座
-  ["シリウス",6.752,-16.716,-1.5],
-  ["ミルザム",6.378,-17.956,1.9],
-  ["ムリフェイン",7.062,-15.633,4.0],
-  ["ウェズン",7.140,-26.393,1.8],
-  ["アダラ",6.977,-28.972,1.5],
-  ["アルドラ",7.402,-29.303,2.5],
+  sirius:      {name:"シリウス", ra:6.752, dec:-16.716, mag:-1.5},
+  mirzam:      {name:"ミルザム", ra:6.378, dec:-17.956, mag:1.9},
+  muliphein:   {name:"ムリフェイン", ra:7.062, dec:-15.633, mag:4.0},
+  wezen:       {name:"ウェズン", ra:7.140, dec:-26.393, mag:1.8},
+  adhara:      {name:"アダラ", ra:6.977, dec:-28.972, mag:1.5},
+  aludra:      {name:"アルドラ", ra:7.402, dec:-29.303, mag:2.5},
 
   // ペガサス座
-  ["マルカブ",23.079,15.205,2.5],
-  ["シェアト",23.063,28.083,2.4],
-  ["アルゲニブ",0.220,15.183,2.8],
-  ["アルフェラッツ",0.140,29.091,2.1],
-  ["エニフ",21.736,9.875,2.4],
-];
+  markab:      {name:"マルカブ", ra:23.079, dec:15.205, mag:2.5},
+  scheat:      {name:"シェアト", ra:23.063, dec:28.083, mag:2.4},
+  algenib:     {name:"アルゲニブ", ra:0.220, dec:15.183, mag:2.8},
+  alpheratz:   {name:"アルフェラッツ", ra:0.140, dec:29.091, mag:2.1},
+  enif:        {name:"エニフ", ra:21.736, dec:9.875, mag:2.4}
+};
 
-// 星座名, 恒星番号（stars配列の添字）
-const CONSTELLATIONS = [
-  ["おおぐま座", [0,1,2,3,4,5,6]],
-  ["こぐま座", [7,8,9]],
-  ["カシオペヤ座", [10,11,12,13,14]],
-  ["オリオン座", [15,16,19,20,21,17,15]], ["", [17,18,19]], 
-  ["おうし座", [22,23]],
-  ["ふたご座", [24,25]],
-  ["しし座", [26,28,27]],
-  ["おとめ座", [29]],
-  ["うしかい座", [30]],
-  ["こと座", [31,32,33]],
-  ["わし座", [34,35]],
-  ["はくちょう座", [36,37,38]],
-  ["さそり座", [39,40,41]],
-  ["いて座", [42]],
-  ["こいぬ座", [43,44]],
-  ["おおいぬ座", [45,47,48,49,48,50]], ["", [45,46]], 
-  ["ペガサス座", [51,52,54,53,51,55]]
-];
+const CONSTELLATIONS = {
+  ursa_major: {
+    name:"おおぐま座",
+    stars:["dubhe","merak","phecda","megrez","alioth","mizar","alkaid"]
+  },
+  ursa_minor: {
+    name:"こぐま座",
+    stars:["polaris","kochab","pherkad"]
+  },
+  cassiopeia: {
+    name:"カシオペヤ座",
+    stars:["caph","schedar","navi","ruchbah","segin"]
+  },
+  orion: {
+    name:"オリオン座",
+    stars:["betelgeuse","bellatrix","mintaka","rigel","saiph","alnitak","betelgeuse"],
+    segments:[["alnitak","alnilam","mintaka"]]
+  },
+  taurus: {
+    name:"おうし座",
+    stars:["aldebaran","elnath"]
+  },
+  gemini: {
+    name:"ふたご座",
+    stars:["castor","pollux"]
+  },
+  leo: {
+    name:"しし座",
+    stars:["regulus","algieba","denebola"]
+  },
+  virgo: {
+    name:"おとめ座",
+    stars:["spica"]
+  },
+  bootes: {
+    name:"うしかい座",
+    stars:["arcturus"]
+  },
+  lyra: {
+    name:"こと座",
+    stars:["vega","sheliak","sulafat"]
+  },
+  aquila: {
+    name:"わし座",
+    stars:["altair","tarazed"]
+  },
+  cygnus: {
+    name:"はくちょう座",
+    stars:["deneb","sadr","gienah"]
+  },
+  scorpius: {
+    name:"さそり座",
+    stars:["antares","shaula","sargas"]
+  },
+  sagittarius: {
+    name:"いて座",
+    stars:["kaus_australis"]
+  },
+  canis_minor: {
+    name:"こいぬ座",
+    stars:["procyon","gomaisa"]
+  },
+  canis_major: {
+    name:"おおいぬ座",
+    stars:["sirius","muliphein","wezen","adhara","wezen","aludra"],
+    segments:[["sirius","mirzam"]]
+  },
+  pegasus: {
+    name:"ペガサス座",
+    stars:["markab","scheat","alpheratz","algenib","markab","enif"]
+  }
+};
 
-// 星座をまたいで形作る星の並び, 恒星番号（stars配列の添字）
-const ASTERISMS = [
-  ["夏の大三角", [31,36,34,31]],
-  ["冬の大三角", [15,43,45,15]],
-  ["春の大曲線", [6,30,29]],
-  ["秋の四辺形", [51,52,54,53,51]]
-];
+const ASTERISMS = {
+  summer_triangle: {
+    name:"夏の大三角",
+    stars:["vega","deneb","altair","vega"]
+  },
+  winter_triangle: {
+    name:"冬の大三角",
+    stars:["betelgeuse","procyon","sirius","betelgeuse"]
+  },
+  spring_arc: {
+    name:"春の大曲線",
+    stars:["alkaid","arcturus","spica"]
+  },
+  autumn_square: {
+    name:"秋の四辺形",
+    stars:["markab","scheat","alpheratz","algenib","markab"]
+  }
+};
 
 // 恒星の見かけの位置
 let starPositions = [];
@@ -1700,22 +1763,26 @@ function drawStars(date, lat, lon)
   ctx.strokeStyle = "rgba(130,175,220,0.55)";
   ctx.lineWidth = 1.5;
 
-  CONSTELLATIONS.forEach(con => {
-    const indices = con[1];
+  Object.values(CONSTELLATIONS).forEach(con => {
+    const segments = con.segments
+      ? [con.stars, ...con.segments]
+      : [con.stars];
 
-    for (let j = 0; j < indices.length - 1; j++) {
-      const p1 = starPositions[indices[j]];
-      const p2 = starPositions[indices[j + 1]];
+    segments.forEach(segment => {
+      for (let j = 0; j < segment.length - 1; j++) {
+        const p1 = starPositions[segment[j]];
+        const p2 = starPositions[segment[j + 1]];
 
-      if (!p1 || !p2 || p1.pos === null || p2.pos === null) {
-        continue;
+        if (!p1 || !p2 || p1.pos === null || p2.pos === null) {
+          continue;
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(p1.pos.x, p1.pos.y);
+        ctx.lineTo(p2.pos.x, p2.pos.y);
+        ctx.stroke();
       }
-
-      ctx.beginPath();
-      ctx.moveTo(p1.pos.x, p1.pos.y);
-      ctx.lineTo(p2.pos.x, p2.pos.y);
-      ctx.stroke();
-    }
+    });
   });
   
   // アステリズムの線
@@ -1723,9 +1790,8 @@ function drawStars(date, lat, lon)
   ctx.lineWidth = 2;
   ctx.setLineDash([6, 4]);
 
-  ASTERISMS.forEach(asterism => {
-    const indices = asterism[1];
-    const positions = indices.map(index => starPositions[index].pos);
+  Object.values(ASTERISMS).forEach(asterism => {
+    const positions = asterism.stars.map(starId => starPositions[starId].pos);
 
     for (let i = 0; i < positions.length - 1; i++) {
       const start = positions[i];
@@ -1745,12 +1811,11 @@ function drawStars(date, lat, lon)
     ctx.fillStyle = "rgba(150,190,230,0.8)";
     ctx.textAlign = "center";
 
-    CONSTELLATIONS.forEach(con => {
-      const name = con[0];
-      const indices = con[1];
-      const index = indices[0];
+    Object.values(CONSTELLATIONS).forEach(con => {
+      const name = con.name;
+      const starId = con.stars[0];
       if(name === "") return;
-      const p = starPositions[index];
+      const p = starPositions[starId];
       if(p.pos === null) return;
       ctx.fillText(
         name,
@@ -1765,9 +1830,8 @@ function drawStars(date, lat, lon)
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
 
-    ASTERISMS.forEach(asterism => {
-      const indices = asterism[1];
-      const positions = indices.map(index => starPositions[index].pos);
+    Object.values(ASTERISMS).forEach(asterism => {
+      const positions = asterism.stars.map(starId => starPositions[starId].pos);
       const visiblePositions = positions.filter(position => position !== null);
       if (visiblePositions.length === 0) return;
 
@@ -1780,12 +1844,12 @@ function drawStars(date, lat, lon)
       );
       ctx.font = "bold 14px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(asterism[0], center.x, center.y - 12);
+      ctx.fillText(asterism.name, center.x, center.y - 12);
     });
   }
 
   // 星
-  starPositions.forEach((p,i) => {
+  Object.values(starPositions).forEach(p => {
     if (p.pos === null) return;
 
     // 等級に応じた星の大きさ
@@ -1818,13 +1882,16 @@ function drawStars(date, lat, lon)
 // lon: 経度
 // return: {name: 星の名前, mag: 視等級, pos: 投影座標(x,y) }
 function getStarPositions(date, lat, lon) {
-  return STARS.map(s => {
-    return {
-      name:s[0],
-      mag:s[3],
-      pos:project(s[1],s[2],date,lat,lon)
-    };
-  });
+  return Object.fromEntries(
+    Object.entries(STARS).map(([starId, star]) => [
+      starId,
+      {
+        name:star.name,
+        mag:star.mag,
+        pos:project(star.ra,star.dec,date,lat,lon)
+      }
+    ])
+  );
 }
 
 //******************************
@@ -2088,7 +2155,7 @@ canvas.addEventListener("click",e => {
   let nearest = null;
   let minDist = 15;
 
-  starPositions.forEach(p => {
+  Object.values(starPositions).forEach(p => {
     if (p.pos === null) return;
     const dx=x-p.pos.x;
     const dy=y-p.pos.y;
