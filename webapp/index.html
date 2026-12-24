@@ -447,7 +447,12 @@ let bezelDrag = null;
 
 // 投影モード "horizontal" or "equatorial"
 let projectionMode = "horizontal";
+// 赤道座標表示のとき表示する南限の緯度
 let polarMinDeclination = -60;
+
+// 日時の有効範囲
+const MinDate = new Date(1950, 0, 1, 0, 0, 0);
+const MaxDate = new Date(2050, 11, 31, 23, 59, 0);
 
 //******************************
 // 天文計算の汎用関数
@@ -2028,8 +2033,14 @@ function formatDateTimeLocal(date) {
 
 // 日時を更新して再描画
 function updateCalendarDate(date) {
-  const input = document.getElementById("datetime");
 
+  const t = date.getTime();
+  if (t < MinDate.getTime()) {
+    date.setTime(MinDate.getTime());
+  } else if (t > MaxDate.getTime()) {
+    date.setTime(MaxDate.getTime());
+  }
+  const input = document.getElementById("datetime");
   input.value = formatDateTimeLocal(date);
   draw();
 }
@@ -2185,9 +2196,20 @@ function setNow() {
   $("datetime").value = d.toISOString().slice(0,16);
 }
 
-// 観測日時, 緯度, 経度の入力
-["datetime","lat","lon"]
-.forEach(id => {
+// 観測日時の入力
+$("datetime").addEventListener("change", () => {
+  const d = new Date($("datetime").value);
+  if(d.getFullYear() >= 1000){
+    updateCalendarDate(d);
+  }
+});
+$("datetime").addEventListener("blur", () => {
+  const d = new Date($("datetime").value);
+  updateCalendarDate(d);
+});
+
+// 緯度, 経度の入力
+["lat","lon"].forEach(id => {
   $(id).addEventListener("change",draw);
 });
 
@@ -2209,12 +2231,7 @@ $("now").onclick = () => {
 $("prev").onclick = () => {
   const d = new Date($("datetime").value);
   d.setHours(d.getHours()-1);
-  $("datetime").value =
-    d.getFullYear()+"-"+
-    String(d.getMonth()+1).padStart(2,"0")+"-"+
-    String(d.getDate()).padStart(2,"0")+"T"+
-    String(d.getHours()).padStart(2,"0")+":"+
-    String(d.getMinutes()).padStart(2,"0");
+  updateCalendarDate(d);
   draw();
 };
 
@@ -2222,12 +2239,7 @@ $("prev").onclick = () => {
 $("next").onclick = () => {
   const d = new Date($("datetime").value);
   d.setHours(d.getHours()+1);
-  $("datetime").value =
-    d.getFullYear()+"-"+
-    String(d.getMonth()+1).padStart(2,"0")+"-"+
-    String(d.getDate()).padStart(2,"0")+"T"+
-    String(d.getHours()).padStart(2,"0")+":"+
-    String(d.getMinutes()).padStart(2,"0");
+  updateCalendarDate(d);
   draw();
 };
 
@@ -2235,12 +2247,7 @@ $("next").onclick = () => {
 function shiftDateByDays(days) {
   const d = new Date($("datetime").value);
   d.setDate(d.getDate()+days);
-  $("datetime").value =
-    d.getFullYear()+"-"+
-    String(d.getMonth()+1).padStart(2,"0")+"-"+
-    String(d.getDate()).padStart(2,"0")+"T"+
-    String(d.getHours()).padStart(2,"0")+":"+
-    String(d.getMinutes()).padStart(2,"0");
+  updateCalendarDate(d);
   draw();
 }
 
