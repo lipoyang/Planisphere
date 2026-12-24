@@ -151,6 +151,9 @@ select {
     <div class="field toggle-field">
       <label><input type="checkbox" id="show-star-names" checked>恒星名</label>
     </div>
+    <div class="field toggle-field">
+      <label><input type="checkbox" id="show-asterisms" checked>星列</label>
+    </div>
   </fieldset>
   <div class="field toggle-field">
     <label><input type="checkbox" id="show-moon" checked>月</label>
@@ -1948,29 +1951,9 @@ function drawStars(date, lat, lon)
       }
     });
   });
-  
-  // アステリズムの線
-  ctx.strokeStyle = "rgba(255,210,120,0.9)";
-  ctx.lineWidth = 2;
-  ctx.setLineDash([6, 4]);
 
-  Object.values(ASTERISMS).forEach(asterism => {
-    const positions = asterism.stars.map(starId => starPositions[starId].pos);
-
-    for (let i = 0; i < positions.length - 1; i++) {
-      const start = positions[i];
-      const end = positions[i + 1];
-      if (start === null || end === null) continue;
-
-      ctx.beginPath();
-      ctx.moveTo(start.x, start.y);
-      ctx.lineTo(end.x, end.y);
-      ctx.stroke();
-    }
-  });
-
+  // 星座名
   if ($("show-constellations").checked) {
-    // 星座名
     ctx.font = "15px sans-serif";
     ctx.fillStyle = "rgba(150,190,230,0.8)";
     ctx.textAlign = "center";
@@ -1987,9 +1970,30 @@ function drawStars(date, lat, lon)
         p.pos.y - 15
       );
     });
-
-    // アステリズムの名前
+  }
+  
+  // 星列
+  if ($("show-asterisms").checked) {
+    // 線
     ctx.strokeStyle = "rgba(255,210,120,0.9)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+
+    Object.values(ASTERISMS).forEach(asterism => {
+      const positions = asterism.stars.map(starId => starPositions[starId].pos);
+
+      for (let i = 0; i < positions.length - 1; i++) {
+        const start = positions[i];
+        const end = positions[i + 1];
+        if (start === null || end === null) continue;
+
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+      }
+    });
+    // 名前
     ctx.fillStyle = "rgba(255,225,165,0.95)";
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
@@ -2376,7 +2380,7 @@ $("datetime").addEventListener("blur", () => {
 $("projection").addEventListener("change",draw);
 
 // 恒星・月・惑星・昼夜の表示の有効/無効
-["show-stars","show-constellations","show-star-names","show-moon","show-planets","show-daylight"].forEach(id => {
+["show-stars","show-constellations","show-star-names","show-asterisms","show-moon","show-planets","show-daylight"].forEach(id => {
   $(id).addEventListener("change",draw);
 });
 
