@@ -196,7 +196,7 @@ const STARS = {
   alkaid:      {name:"アルカイド", ra:13.792, dec:49.313, mag:1.9},
 
   // うしかい座
-  arcturus:    {name:"アルクトゥルス", ra:14.261, dec:19.182, mag:-0.1},
+  arcturus:    {name:"アークトゥルス", ra:14.261, dec:19.182, mag:-0.1},
 
   // こと座
   vega:        {name:"ベガ", ra:18.615, dec:38.784, mag:0.0},
@@ -339,11 +339,17 @@ const STARS = {
   hydra_gamma: {name:"ガンマ・ヒドラ", ra:13.315, dec:-23.172, mag:3.0},
 
   // ケンタウルス座
-  rigil_kentaurus: {name:"リギル・ケンタウルス", ra:14.660, dec:-60.835, mag:-0.3},
+  alpha_centauri: {name:"アルファ・ケンタウリ", ra:14.660, dec:-60.836, mag:-0.1},
   hadar:       {name:"ハダル", ra:14.064, dec:-60.373, mag:0.6},
   menkent:     {name:"メンケント", ra:14.111, dec:-36.370, mag:2.1},
   muhli_fain:  {name:"ムリファイン", ra:12.692, dec:-48.960, mag:2.2},
   epsilon_centauri: {name:"イプシロン・ケンタウリ", ra:13.665, dec:-53.466, mag:2.3},
+
+  // みなみじゅうじ座
+  acrux:       {name:"アクルックス", ra:12.443, dec:-63.099, mag:0.8},
+  mimosa:      {name:"ミモザ", ra:12.795, dec:-59.689, mag:1.3},
+  gacrux:      {name:"ガクルックス", ra:12.519, dec:-57.113, mag:1.6},
+  delta_crucis:{name:"イマイ", ra:12.252, dec:-58.748, mag:2.8},
 
   // みなみのうお座
   fomalhaut:   {name:"フォーマルハウト", ra:22.961, dec:-29.622, mag:1.2},
@@ -462,7 +468,7 @@ const CONSTELLATIONS = {
   },
   eridanus: {
     name:"エリダヌス座",
-    stars:["cursa","zaurak","rana","acamar","achernar"]
+    stars:["achernar","acamar","rana","zaurak","cursa"]
   },
   canis_major: {
     name:"おおいぬ座",
@@ -479,7 +485,12 @@ const CONSTELLATIONS = {
   },
   centaurus: {
     name:"ケンタウルス座",
-    stars:["menkent","muhli_fain","epsilon_centauri","hadar","rigil_kentaurus"]
+    stars:["menkent","muhli_fain","epsilon_centauri","hadar","alpha_centauri"]
+  },
+  crux: {
+    name:"みなみじゅうじ座",
+    stars:["gacrux","acrux"],
+    segments:[["delta_crucis","mimosa"]]
   },
   piscis_austrinus: {
     name:"みなみのうお座",
@@ -1962,7 +1973,7 @@ function drawStars(date, lat, lon)
   
   // 星列
   if ($("show-asterisms").checked) {
-    // 線
+    // 星列の線
     ctx.strokeStyle = "rgba(255,210,120,0.9)";
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
@@ -1981,7 +1992,7 @@ function drawStars(date, lat, lon)
         ctx.stroke();
       }
     });
-    // 名前
+    // 星列の名前
     ctx.fillStyle = "rgba(255,225,165,0.95)";
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
@@ -2004,7 +2015,7 @@ function drawStars(date, lat, lon)
     });
   }
 
-  // 星
+  // 恒星
   Object.values(starPositions).forEach(p => {
     if (p.pos === null) return;
 
@@ -2016,8 +2027,8 @@ function drawStars(date, lat, lon)
     ctx.fillStyle = "#fff3cc";
     ctx.fill();
 
-    // 明るい星には名前を表示
-    if ($("show-star-names").checked && p.mag <= 1.5) {
+    // 1等星は名前を表示
+    if ($("show-star-names").checked && p.mag < 1.5) {
       ctx.font = "12px sans-serif";
       ctx.textAlign = "left";
       ctx.fillStyle = "#dce7ff";
