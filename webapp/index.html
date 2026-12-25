@@ -180,6 +180,12 @@ select {
 
 // 恒星の 名前, 赤経(時), 赤緯(度), 視等級
 const STARS = {
+  /********** おもな北天星座 **********/
+  // こぐま座
+  polaris:     {name:"ポラリス", ra:2.530, dec:89.264, mag:2.0},
+  kochab:      {name:"コカブ", ra:14.845, dec:74.155, mag:2.1},
+  pherkad:     {name:"フェルカド", ra:15.345, dec:71.834, mag:3.0},
+
   // おおぐま座
   dubhe:       {name:"ドゥーベ", ra:11.062, dec:61.751, mag:1.8},
   merak:       {name:"メラク", ra:11.031, dec:56.382, mag:2.4},
@@ -189,10 +195,18 @@ const STARS = {
   mizar:       {name:"ミザール", ra:13.399, dec:54.925, mag:2.2},
   alkaid:      {name:"アルカイド", ra:13.792, dec:49.313, mag:1.9},
 
-  // こぐま座
-  polaris:     {name:"ポラリス", ra:2.530, dec:89.264, mag:2.0},
-  kochab:      {name:"コカブ", ra:14.845, dec:74.155, mag:2.1},
-  pherkad:     {name:"フェルカド", ra:15.345, dec:71.834, mag:3.0},
+  // うしかい座
+  arcturus:    {name:"アルクトゥルス", ra:14.261, dec:19.182, mag:-0.1},
+
+  // こと座
+  vega:        {name:"ベガ", ra:18.615, dec:38.784, mag:0.0},
+  sheliak:     {name:"シェリアク", ra:18.835, dec:33.363, mag:3.5},
+  sulafat:     {name:"スラファト", ra:18.982, dec:32.690, mag:3.3},
+
+  // はくちょう座
+  deneb:       {name:"デネブ", ra:20.690, dec:45.280, mag:1.3},
+  sadr:        {name:"サドル", ra:20.370, dec:40.257, mag:2.2},
+  gienah:      {name:"ギェナー", ra:20.770, dec:33.970, mag:2.5},
 
   // カシオペヤ座
   caph:        {name:"カフ", ra:0.153, dec:59.150, mag:2.3},
@@ -201,15 +215,41 @@ const STARS = {
   ruchbah:     {name:"ルクバー", ra:1.430, dec:60.235, mag:2.7},
   segin:       {name:"セギン", ra:1.907, dec:63.670, mag:3.4},
 
-  // オリオン座
-  betelgeuse:  {name:"ベテルギウス", ra:5.919, dec:7.407, mag:0.5},
-  bellatrix:   {name:"ベラトリックス", ra:5.419, dec:6.350, mag:1.6},
-  alnitak:     {name:"アルニタク", ra:5.679, dec:-1.943, mag:1.8},
-  alnilam:     {name:"アルニラム", ra:5.603, dec:-1.202, mag:1.7},
-  mintaka:     {name:"ミンタカ", ra:5.533, dec:-0.299, mag:2.2},
-  rigel:       {name:"リゲル", ra:5.242, dec:-8.202, mag:0.1},
-  saiph:       {name:"サイフ", ra:5.796, dec:-9.670, mag:2.1},
+  // ペルセウス座
+  mirfak:      {name:"ミルファク", ra:3.405, dec:49.861, mag:1.8},
+  epsilon_persei:{name:"エプシロン・ペルセウス", ra:3.964, dec:40.010, mag:2.9},
+  algol:       {name:"アルゴル", ra:3.136, dec:40.956, mag:2.1},
+  atik:        {name:"アティク", ra:3.964, dec:31.883, mag:2.9},
 
+  // ぎょしゃ座
+  capella:     {name:"カペラ", ra:5.278, dec:45.998, mag:0.1},
+  menkalinan:  {name:"メンカリナン", ra:6.000, dec:44.947, mag:1.9},
+  mahasim:     {name:"マハシム", ra:5.992, dec:37.213, mag:2.6},
+  hassaleh:    {name:"ハッサレ", ra:4.950, dec:33.166, mag:2.7},
+
+  // へびつかい座
+  rasalhague:  {name:"ラサルハグェ", ra:17.582, dec:12.560, mag:2.1},
+  cebalrai:    {name:"ツェバルライ", ra:17.725, dec:4.567, mag:2.8},
+  yed_prior:   {name:"イェド・プリオル", ra:16.239, dec:-3.694, mag:2.7},
+  sabik:       {name:"サビク", ra:17.173, dec:-15.725, mag:2.4},
+
+  // わし座
+  altair:      {name:"アルタイル", ra:19.846, dec:8.868, mag:0.8},
+  tarazed:     {name:"タラゼド", ra:19.771, dec:10.613, mag:2.7},
+
+  // ペガサス座
+  markab:      {name:"マルカブ", ra:23.079, dec:15.205, mag:2.5},
+  scheat:      {name:"シェアト", ra:23.063, dec:28.083, mag:2.4},
+  algenib:     {name:"アルゲニブ", ra:0.220, dec:15.183, mag:2.8},
+  enif:        {name:"エニフ", ra:21.736, dec:9.875, mag:2.4},
+
+  // アンドロメダ座
+  alpheratz:   {name:"アルフェラッツ", ra:0.140, dec:29.091, mag:2.1},
+  delta_andromedae: {name:"デルタ・アンドロメダ", ra:0.655, dec:30.861, mag:3.3},
+  mirach:      {name:"ミラク", ra:1.162, dec:35.620, mag:2.1},
+  almach:      {name:"アルマク", ra:2.065, dec:42.330, mag:2.1},
+
+  /********** 黄道十二星座 **********/
   // おひつじ座
   hamal:       {name:"ハマル", ra:2.119, dec:23.462, mag:2.0},
   sheratan:    {name:"シェラタン", ra:1.914, dec:20.808, mag:2.7},
@@ -263,26 +303,22 @@ const STARS = {
   fum_al_samakah: {name:"フムアルサマカ", ra:1.130, dec:3.182, mag:4.6},
   torcular:    {name:"トルクラル", ra:1.606, dec:9.156, mag:3.7},
 
-  // うしかい座
-  arcturus:    {name:"アルクトゥルス", ra:14.261, dec:19.182, mag:-0.1},
+  /********** おもな南天星座 **********/
+  // オリオン座
+  betelgeuse:  {name:"ベテルギウス", ra:5.919, dec:7.407, mag:0.5},
+  bellatrix:   {name:"ベラトリックス", ra:5.419, dec:6.350, mag:1.6},
+  alnitak:     {name:"アルニタク", ra:5.679, dec:-1.943, mag:1.8},
+  alnilam:     {name:"アルニラム", ra:5.603, dec:-1.202, mag:1.7},
+  mintaka:     {name:"ミンタカ", ra:5.533, dec:-0.299, mag:2.2},
+  rigel:       {name:"リゲル", ra:5.242, dec:-8.202, mag:0.1},
+  saiph:       {name:"サイフ", ra:5.796, dec:-9.670, mag:2.1},
 
-  // こと座
-  vega:        {name:"ベガ", ra:18.615, dec:38.784, mag:0.0},
-  sheliak:     {name:"シェリアク", ra:18.835, dec:33.363, mag:3.5},
-  sulafat:     {name:"スラファト", ra:18.982, dec:32.690, mag:3.3},
-
-  // わし座
-  altair:      {name:"アルタイル", ra:19.846, dec:8.868, mag:0.8},
-  tarazed:     {name:"タラゼド", ra:19.771, dec:10.613, mag:2.7},
-
-  // はくちょう座
-  deneb:       {name:"デネブ", ra:20.690, dec:45.280, mag:1.3},
-  sadr:        {name:"サドル", ra:20.370, dec:40.257, mag:2.2},
-  gienah:      {name:"ギェナー", ra:20.770, dec:33.970, mag:2.5},
-
-  // こいぬ座
-  procyon:     {name:"プロキオン", ra:7.655, dec:5.225, mag:0.4},
-  gomaisa:     {name:"ゴメイサ", ra:7.453, dec:8.289, mag:3.0},
+  // エリダヌス座
+  cursa:       {name:"クルサ", ra:5.131, dec:-5.086, mag:2.8},
+  zaurak:      {name:"ザウラク", ra:3.967, dec:-13.509, mag:3.0},
+  rana:        {name:"ラナ", ra:3.721, dec:-9.763, mag:3.5},
+  acamar:      {name:"アカマル", ra:2.971, dec:-40.305, mag:3.2},
+  achernar:    {name:"アケルナル", ra:1.629, dec:-57.237, mag:0.5},
 
   // おおいぬ座
   sirius:      {name:"シリウス", ra:6.752, dec:-16.716, mag:-1.5},
@@ -292,17 +328,15 @@ const STARS = {
   adhara:      {name:"アダラ", ra:6.977, dec:-28.972, mag:1.5},
   aludra:      {name:"アルドラ", ra:7.402, dec:-29.303, mag:2.5},
 
-  // ペガサス座
-  markab:      {name:"マルカブ", ra:23.079, dec:15.205, mag:2.5},
-  scheat:      {name:"シェアト", ra:23.063, dec:28.083, mag:2.4},
-  algenib:     {name:"アルゲニブ", ra:0.220, dec:15.183, mag:2.8},
-  enif:        {name:"エニフ", ra:21.736, dec:9.875, mag:2.4},
+  // こいぬ座
+  procyon:     {name:"プロキオン", ra:7.655, dec:5.225, mag:0.4},
+  gomaisa:     {name:"ゴメイサ", ra:7.453, dec:8.289, mag:3.0},
 
-  // りゅうこつ座
-  canopus:     {name:"カノープス", ra:6.399, dec:-52.696, mag:-0.7},
-  miaplacidus: {name:"ミアプラキドゥス", ra:9.220, dec:-69.717, mag:1.7},
-  avior:       {name:"アヴィオール", ra:8.375, dec:-59.510, mag:1.9},
-  aspidiske:   {name:"アスピディスケ", ra:9.285, dec:-59.275, mag:2.3},
+  // うみへび座
+  alphard:     {name:"アルファルド", ra:9.460, dec:-8.658, mag:2.0},
+  hydra_mu:    {name:"ミュー・ヒドラ", ra:10.434, dec:-16.836, mag:3.8},
+  hydra_xi:    {name:"クシー・ヒドラ", ra:11.550, dec:-31.857, mag:3.5},
+  hydra_gamma: {name:"ガンマ・ヒドラ", ra:13.315, dec:-23.172, mag:3.0},
 
   // ケンタウルス座
   rigil_kentaurus: {name:"リギル・ケンタウルス", ra:14.660, dec:-60.835, mag:-0.3},
@@ -311,65 +345,67 @@ const STARS = {
   muhli_fain:  {name:"ムリファイン", ra:12.692, dec:-48.960, mag:2.2},
   epsilon_centauri: {name:"イプシロン・ケンタウリ", ra:13.665, dec:-53.466, mag:2.3},
 
-  // ぎょしゃ座
-  capella:     {name:"カペラ", ra:5.278, dec:45.998, mag:0.1},
-  menkalinan:  {name:"メンカリナン", ra:6.000, dec:44.947, mag:1.9},
-  mahasim:     {name:"マハシム", ra:5.992, dec:37.213, mag:2.6},
-  hassaleh:    {name:"ハッサレ", ra:4.950, dec:33.166, mag:2.7},
-
-  // エリダヌス座
-  cursa:       {name:"クルサ", ra:5.131, dec:-5.086, mag:2.8},
-  zaurak:      {name:"ザウラク", ra:3.967, dec:-13.509, mag:3.0},
-  rana:        {name:"ラナ", ra:3.721, dec:-9.763, mag:3.5},
-  acamar:      {name:"アカマル", ra:2.971, dec:-40.305, mag:3.2},
-  achernar:    {name:"アケルナル", ra:1.629, dec:-57.237, mag:0.5},
-
   // みなみのうお座
   fomalhaut:   {name:"フォーマルハウト", ra:22.961, dec:-29.622, mag:1.2},
 
-  // ペルセウス座
-  mirfak:      {name:"ミルファク", ra:3.405, dec:49.861, mag:1.8},
-  epsilon_persei:{name:"エプシロン・ペルセウス", ra:3.964, dec:40.010, mag:2.9},
-  algol:       {name:"アルゴル", ra:3.136, dec:40.956, mag:2.1},
-  atik:        {name:"アティク", ra:3.964, dec:31.883, mag:2.9},
-
-  // うみへび座
-  alphard:     {name:"アルファルド", ra:9.460, dec:-8.658, mag:2.0},
-  hydra_mu:    {name:"ミュー・ヒドラ", ra:10.434, dec:-16.836, mag:3.8},
-  hydra_xi:    {name:"クシー・ヒドラ", ra:11.550, dec:-31.857, mag:3.5},
-  hydra_gamma: {name:"ガンマ・ヒドラ", ra:13.315, dec:-23.172, mag:3.0},
-
-  // アンドロメダ座
-  alpheratz:   {name:"アルフェラッツ", ra:0.140, dec:29.091, mag:2.1},
-  delta_andromedae: {name:"デルタ・アンドロメダ", ra:0.655, dec:30.861, mag:3.3},
-  mirach:      {name:"ミラク", ra:1.162, dec:35.620, mag:2.1},
-  almach:      {name:"アルマク", ra:2.065, dec:42.330, mag:2.1},
-
-  // へびつかい座
-  rasalhague:  {name:"ラサルハグェ", ra:17.582, dec:12.560, mag:2.1},
-  cebalrai:    {name:"ツェバルライ", ra:17.725, dec:4.567, mag:2.8},
-  yed_prior:   {name:"イェド・プリオル", ra:16.239, dec:-3.694, mag:2.7},
-  sabik:       {name:"サビク", ra:17.173, dec:-15.725, mag:2.4}
+  // りゅうこつ座
+  canopus:     {name:"カノープス", ra:6.399, dec:-52.696, mag:-0.7},
+  miaplacidus: {name:"ミアプラキドゥス", ra:9.220, dec:-69.717, mag:1.7},
+  avior:       {name:"アヴィオール", ra:8.375, dec:-59.510, mag:1.9},
+  aspidiske:   {name:"アスピディスケ", ra:9.285, dec:-59.275, mag:2.3}
 };
 
 const CONSTELLATIONS = {
+  /********** おもな北天星座 **********/
+  ursa_minor: {
+    name:"こぐま座",
+    stars:["polaris","kochab","pherkad"]
+  },
   ursa_major: {
     name:"おおぐま座",
     stars:["dubhe","merak","phecda","megrez","alioth","mizar","alkaid"]
   },
-  ursa_minor: {
-    name:"こぐま座",
-    stars:["polaris","kochab","pherkad"]
+  bootes: {
+    name:"うしかい座",
+    stars:["arcturus"]
+  },
+  lyra: {
+    name:"こと座",
+    stars:["vega","sheliak","sulafat"]
+  },
+  cygnus: {
+    name:"はくちょう座",
+    stars:["deneb","sadr","gienah"]
   },
   cassiopeia: {
     name:"カシオペヤ座",
     stars:["caph","schedar","navi","ruchbah","segin"]
   },
-  orion: {
-    name:"オリオン座",
-    stars:["betelgeuse","bellatrix","mintaka","rigel","saiph","alnitak","betelgeuse"],
-    segments:[["alnitak","alnilam","mintaka"]]
+  perseus: {
+    name:"ペルセウス座",
+    stars:["mirfak","epsilon_persei","algol","atik"]
   },
+  auriga: {
+    name:"ぎょしゃ座",
+    stars:["capella","menkalinan","mahasim","hassaleh","capella"]
+  },
+  ophiuchus: {
+    name:"へびつかい座",
+    stars:["rasalhague","cebalrai","yed_prior","sabik"]
+  },
+  aquila: {
+    name:"わし座",
+    stars:["altair","tarazed"]
+  },
+  pegasus: {
+    name:"ペガサス座",
+    stars:["markab","scheat","alpheratz","algenib","markab","enif"]
+  },
+  andromeda: {
+    name:"アンドロメダ座",
+    stars:["alpheratz","delta_andromedae","mirach","almach"]
+  },
+  /********** 黄道十二星座 **********/
   aries: {
     name:"おひつじ座",
     stars:["hamal","sheratan","mesarthim"]
@@ -418,70 +454,40 @@ const CONSTELLATIONS = {
     name:"うお座",
     stars:["alrescha","fum_al_samakah","torcular","alrescha"]
   },
-  bootes: {
-    name:"うしかい座",
-    stars:["arcturus"]
+  /********** おもな南天星座 **********/
+  orion: {
+    name:"オリオン座",
+    stars:["betelgeuse","bellatrix","mintaka","rigel","saiph","alnitak","betelgeuse"],
+    segments:[["alnitak","alnilam","mintaka"]]
   },
-  lyra: {
-    name:"こと座",
-    stars:["vega","sheliak","sulafat"]
-  },
-  aquila: {
-    name:"わし座",
-    stars:["altair","tarazed"]
-  },
-  cygnus: {
-    name:"はくちょう座",
-    stars:["deneb","sadr","gienah"]
-  },
-  canis_minor: {
-    name:"こいぬ座",
-    stars:["procyon","gomaisa"]
+  eridanus: {
+    name:"エリダヌス座",
+    stars:["cursa","zaurak","rana","acamar","achernar"]
   },
   canis_major: {
     name:"おおいぬ座",
     stars:["sirius","muliphein","wezen","adhara","wezen","aludra"],
     segments:[["sirius","mirzam"]]
   },
-  pegasus: {
-    name:"ペガサス座",
-    stars:["markab","scheat","alpheratz","algenib","markab","enif"]
-  },
-  carina: {
-    name:"りゅうこつ座",
-    stars:["canopus","avior","aspidiske","miaplacidus"]
-  },
-  centaurus: {
-    name:"ケンタウルス座",
-    stars:["menkent","muhli_fain","epsilon_centauri","hadar","rigil_kentaurus"]
-  },
-  auriga: {
-    name:"ぎょしゃ座",
-    stars:["capella","menkalinan","mahasim","hassaleh","capella"]
-  },
-  eridanus: {
-    name:"エリダヌス座",
-    stars:["cursa","zaurak","rana","acamar","achernar"]
-  },
-  piscis_austrinus: {
-    name:"みなみのうお座",
-    stars:["fomalhaut"]
-  },
-  perseus: {
-    name:"ペルセウス座",
-    stars:["mirfak","epsilon_persei","algol","atik"]
+  canis_minor: {
+    name:"こいぬ座",
+    stars:["procyon","gomaisa"]
   },
   hydra: {
     name:"うみへび座",
     stars:["alphard","hydra_mu","hydra_xi","hydra_gamma"]
   },
-  andromeda: {
-    name:"アンドロメダ座",
-    stars:["alpheratz","delta_andromedae","mirach","almach"]
+  centaurus: {
+    name:"ケンタウルス座",
+    stars:["menkent","muhli_fain","epsilon_centauri","hadar","rigil_kentaurus"]
   },
-  ophiuchus: {
-    name:"へびつかい座",
-    stars:["rasalhague","cebalrai","yed_prior","sabik"]
+  piscis_austrinus: {
+    name:"みなみのうお座",
+    stars:["fomalhaut"]
+  },
+  carina: {
+    name:"りゅうこつ座",
+    stars:["canopus","avior","aspidiske","miaplacidus"]
   }
 };
 
