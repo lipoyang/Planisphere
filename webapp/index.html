@@ -679,7 +679,7 @@ function altAz(ra, dec, date, lat, lon) {
 // h: 時角, dec: 赤緯
 // return: {x: x座標, y:y座標}
 function project1stEquatorial(h, dec) {
-  const angle = (- h * 15) * Math.PI / 180;
+  const angle = (h * 15) * Math.PI / 180;
   const r = (90 - dec) / (90 - polarMinDeclination) * R;
 
   return {
@@ -764,7 +764,7 @@ function horizontalToEquatorial(alt, az, lat){
   const cosH =  Math.sin(alt_rad) * Math.cos(lat_rad)
               - Math.cos(alt_rad) * Math.sin(lat_rad) * Math.cos(az_rad)
   const h_rad = Math.atan2(sinH, cosH);
-  const h_deg = ((- h_rad * 180 / Math.PI) % 360 + 360) % 360;
+  const h_deg = ((h_rad * 180 / Math.PI) % 360 + 360) % 360;
 
   return {
     h: h_deg / 15,
@@ -798,7 +798,7 @@ function horizonEquatorial(az, lat){
   const sinH = -Math.sin(az_rad);
   const cosH = -Math.sin(lat_rad) * Math.cos(az_rad);
   const h_rad = Math.atan2(sinH, cosH);
-  const h_deg = (- h_rad * 180 / Math.PI + 360) % 360;
+  const h_deg = (h_rad * 180 / Math.PI + 360) % 360;
 
   return {
     h: h_deg / 15,
